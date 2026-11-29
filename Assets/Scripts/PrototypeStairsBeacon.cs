@@ -115,7 +115,8 @@ public sealed class PrototypeStairsBeacon : MonoBehaviour
         material.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.One);
         material.SetInt("_ZWrite", 0);
         material.SetInt("_Cull", (int)UnityEngine.Rendering.CullMode.Off);
-        material.renderQueue = 3100;
+        // After the fog overlay (Overlay, 4000), so a known staircase stays lit through the fog.
+        material.renderQueue = 4010;
         return material;
     }
 }

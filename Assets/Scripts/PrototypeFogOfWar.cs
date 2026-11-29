@@ -1,27 +1,33 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 /// <summary>
 /// Fog of war. What the hero sees right now: the whole room they stand in (when given room
 /// bounds), plus a small circle of sight (`sightRadiusCells`, 3) with line of sight, so walking
-/// a corridor only lights up the next few cells. Never-seen cells, and the walls around them,
-/// are covered by pitch-black blocks tall enough to hide everything in them (items, stairs,
-/// torches, doors), and the camera background is black, so the unexplored dungeon is pitch
-/// black. Cells seen before stay uncovered under a dim "remembered" tint; Magic Mapping shows
-/// cells under a dim brown tint. Enemies are only shown in cells visible right now.
+/// a corridor only lights up the next few cells. Seen cells are remembered (visited), Magic
+/// Mapping marks cells as mapped. Enemies are only shown in cells visible right now.
+///
+/// Presentation follows Pixel Dungeon's FogOfWar idea (original code): a texture with one
+/// pixel per cell corner. A corner is clear only if all 4 cells around it are visible, 80%
+/// dark grey if all 4 were visited, 80% dark brown if all 4 are mapped, else black. Bilinear
+/// filtering blends between corners, so the fog has soft edges. Walls and doors sit on cell
+/// edges here (PD has wall cells), so each state is first grown by one cell all round; the
+/// cells in view stay fully clear and the ring around them fades to dark.
+/// A full-screen overlay (Resources/Shaders/FogOfWarOverlay) projects the texture onto the
+/// scene by world X/Z using the depth texture, so tall things (walls, rocks) are covered by
+/// their own cell's fog. The camera background is black.
 /// </summary>
 public sealed class PrototypeFogOfWar : MonoBehaviour
 {
     [SerializeField] private int sightRadiusCells = 3;
-    // Tall enough to hide walls (2.5), stairs and standing items in unexplored cells.
-    [SerializeField] private float coverHeight = 2.8f;
     [SerializeField] private float refreshInterval = 0.1f;
-    // Fog tiles are unlit, so the dark dungeon lighting does not change how they read:
-    // unexplored is black, remembered is a dim blue-grey, mapped is a dim brown.
-    [SerializeField] private Color invisibleColor = new(0.005f, 0.005f, 0.008f);
-    [SerializeField] private Color visitedColor = new(0.045f, 0.05f, 0.065f);
-    [SerializeField] private Color mappedColor = new(0.11f, 0.06f, 0.03f);
+    // Pixel Dungeon's fog colors: VISIBLE 0x00000000, VISITED 0xcc111111, MAPPED 0xcc442211, INVISIBLE 0xff000000.
+    [SerializeField] private Color32 visibleColor = new(0, 0, 0, 0);
+    [SerializeField] private Color32 visitedColor = new(0x11, 0x11, 0x11, 0xcc);
+    [SerializeField] private Color32 mappedColor = new(0x44, 0x22, 0x11, 0xcc);
+    [SerializeField] private Color32 invisibleColor = new(0, 0, 0, 0xff);
 
     private readonly struct DoorEdge : IEquatable<DoorEdge>
     {
@@ -39,6 +45,9 @@ public sealed class PrototypeFogOfWar : MonoBehaviour
         public override int GetHashCode() => HashCode.Combine(Cell, Direction);
     }
 
+    // Cells of margin around the walkable area in the fog grid (one for walls, one for the grown ring).
+    private const int Margin = 2;
+
     private PrototypePlayerMovement player;
     private HashSet<Vector2Int> walkableCells;
     private List<Vector2Int> teleportCells;
@@ -46,17 +55,21 @@ public sealed class PrototypeFogOfWar : MonoBehaviour
     private readonly HashSet<Vector2Int> visibleCells = new();
     private readonly HashSet<Vector2Int> visitedCells = new();
     private readonly HashSet<Vector2Int> mappedCells = new();
-    private readonly Dictionary<Vector2Int, Renderer> fogTiles = new();
-    // Pitch-black covers over never-seen floor cells and over the wall cells around them.
-    private readonly Dictionary<Vector2Int, Renderer> floorCovers = new();
-    private readonly Dictionary<Vector2Int, Renderer> wallCovers = new();
     private readonly List<RectInt> rooms = new();
     private readonly Dictionary<DoorEdge, PrototypeDoor> doors = new();
     private readonly List<PrototypeEnemy> enemies = new();
-    private Material invisibleMaterial;
-    private Material visitedMaterial;
-    private Material mappedMaterial;
     private float nextRefreshTime;
+
+    // Fog grid: cells gridOrigin .. gridOrigin + gridSize - 1; the texture has one more pixel each way (corners).
+    private Vector2Int gridOrigin;
+    private Vector2Int gridSize;
+    private bool[] visibleGrown;
+    private bool[] visitedGrown;
+    private bool[] mappedGrown;
+    private Color32[] pixels;
+    private Texture2D fogTexture;
+    private Material overlayMaterial;
+    private Mesh overlayMesh;
 
     public void Initialize(
         PrototypePlayerMovement targetPlayer,
@@ -66,12 +79,13 @@ public sealed class PrototypeFogOfWar : MonoBehaviour
         IReadOnlyList<RectInt> roomBounds = null)
     {
         if (roomBounds != null) rooms.AddRange(roomBounds);
-        // The void around the dungeon is black, not sky.
+        // The void around the dungeon is black, not sky; the overlay needs the depth texture.
         var camera = Camera.main;
         if (camera != null)
         {
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = Color.black;
+            camera.GetUniversalAdditionalCameraData().requiresDepthTexture = true;
         }
         player = targetPlayer;
         walkableCells = new HashSet<Vector2Int>(generatedWalkableCells);
@@ -87,8 +101,7 @@ public sealed class PrototypeFogOfWar : MonoBehaviour
             doors[reverseEdge] = door;
         }
 
-        CreateFogMaterials();
-        BuildFogTiles(levelRoot);
+        BuildOverlay(levelRoot);
         // The ranger is moved onto this floor's stairs only after the floor is built, so nothing is
         // marked seen yet: the first real look happens on the next Update.
         RefreshVisibility(false);
@@ -126,64 +139,62 @@ public sealed class PrototypeFogOfWar : MonoBehaviour
         if (player != null && walkableCells != null) RefreshVisibility();
     }
 
-    private void BuildFogTiles(Transform levelRoot)
+    /// <summary>The fog texture (one pixel per cell corner) and the full-screen triangle that draws it.</summary>
+    private void BuildOverlay(Transform levelRoot)
     {
-        var fogRoot = new GameObject("Level_FogOfWar").transform;
-        fogRoot.SetParent(levelRoot, false);
-
+        int minX = int.MaxValue, minY = int.MaxValue, maxX = int.MinValue, maxY = int.MinValue;
         foreach (var cell in walkableCells)
         {
-            var fogTile = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            fogTile.name = $"Fog_{cell.x}_{cell.y}";
-            fogTile.transform.SetParent(fogRoot, false);
-            fogTile.transform.position = PrototypeLevelGenerator.GridToWorld(cell, 0.12f);
-            fogTile.transform.localScale = new Vector3(
-                PrototypeLevelGenerator.TileSize,
-                0.05f,
-                PrototypeLevelGenerator.TileSize);
-            var renderer = fogTile.GetComponent<Renderer>();
-            renderer.sharedMaterial = invisibleMaterial;
-            var collider = fogTile.GetComponent<Collider>();
-            if (collider != null)
-            {
-                collider.enabled = false;
-            }
-
-            fogTiles[cell] = renderer;
-            floorCovers[cell] = CreateCover(fogRoot, cell, PrototypeLevelGenerator.TileSize);
+            minX = Mathf.Min(minX, cell.x); maxX = Mathf.Max(maxX, cell.x);
+            minY = Mathf.Min(minY, cell.y); maxY = Mathf.Max(maxY, cell.y);
         }
+        if (walkableCells.Count == 0) minX = minY = maxX = maxY = 0;
+        gridOrigin = new Vector2Int(minX - Margin, minY - Margin);
+        gridSize = new Vector2Int(maxX - minX + 1 + Margin * 2, maxY - minY + 1 + Margin * 2);
+        var cellCount = gridSize.x * gridSize.y;
+        visibleGrown = new bool[cellCount];
+        visitedGrown = new bool[cellCount];
+        mappedGrown = new bool[cellCount];
+        pixels = new Color32[(gridSize.x + 1) * (gridSize.y + 1)];
 
-        // Wall cells: every non-floor cell touching a floor cell. Slightly oversized so the
-        // walls on their edges (0.6 thick) are fully covered.
-        foreach (var cell in walkableCells)
-        for (var dx = -1; dx <= 1; dx++)
-        for (var dy = -1; dy <= 1; dy++)
+        fogTexture = new Texture2D(gridSize.x + 1, gridSize.y + 1, TextureFormat.RGBA32, false, false)
         {
-            var wall = cell + new Vector2Int(dx, dy);
-            if (walkableCells.Contains(wall) || wallCovers.ContainsKey(wall)) continue;
-            wallCovers[wall] = CreateCover(fogRoot, wall, PrototypeLevelGenerator.TileSize + 0.7f);
-        }
-    }
+            name = "Fog Of War",
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
 
-    private Renderer CreateCover(Transform parent, Vector2Int cell, float size)
-    {
-        var cover = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        cover.name = $"Fog_Cover_{cell.x}_{cell.y}";
-        cover.transform.SetParent(parent, false);
-        cover.transform.position = PrototypeLevelGenerator.GridToWorld(cell, coverHeight * 0.5f - 0.05f);
-        cover.transform.localScale = new Vector3(size, coverHeight, size);
-        Destroy(cover.GetComponent<Collider>());
-        var renderer = cover.GetComponent<Renderer>();
-        renderer.sharedMaterial = invisibleMaterial;
+        var shader = Resources.Load<Shader>("Shaders/FogOfWarOverlay");
+        if (shader == null)
+        {
+            Debug.LogWarning("Fog of war overlay shader missing (Resources/Shaders/FogOfWarOverlay).");
+            return;
+        }
+        overlayMaterial = new Material(shader) { name = "Fog Of War Overlay" };
+        overlayMaterial.SetTexture("_FogTex", fogTexture);
+        // Corner pixel 0 is the lower-left corner of the grid's first cell.
+        var tile = PrototypeLevelGenerator.TileSize;
+        var corner = PrototypeLevelGenerator.GridToWorld(gridOrigin, 0f) - new Vector3(tile, 0f, tile) * 0.5f;
+        overlayMaterial.SetVector("_FogGrid", new Vector4(corner.x, corner.z, 1f / tile, 0f));
+
+        // Three vertices; the shader places them as a full-screen triangle. Huge bounds so it is never culled.
+        overlayMesh = new Mesh { name = "Fog Of War Overlay" };
+        overlayMesh.SetVertices(new[] { Vector3.zero, Vector3.right, Vector3.up });
+        overlayMesh.SetTriangles(new[] { 0, 1, 2 }, 0);
+        overlayMesh.bounds = new Bounds(Vector3.zero, Vector3.one * 100000f);
+        var overlay = new GameObject("Level_FogOfWar");
+        overlay.transform.SetParent(levelRoot, false);
+        overlay.AddComponent<MeshFilter>().sharedMesh = overlayMesh;
+        var renderer = overlay.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial = overlayMaterial;
         renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         renderer.receiveShadows = false;
-        return renderer;
     }
 
     /// <summary>
     /// Recomputes what the ranger sees. With `look` false (while a floor is being built or
-    /// restored, before the ranger stands in it) nothing is seen or remembered; only the covers
-    /// and tints are applied, and the next Update looks for real.
+    /// restored, before the ranger stands in it) nothing new is seen or remembered; only the
+    /// fog texture is redrawn, and the next Update looks for real.
     /// </summary>
     private void RefreshVisibility(bool look = true)
     {
@@ -226,28 +237,7 @@ public sealed class PrototypeFogOfWar : MonoBehaviour
     private void ApplyVisibility()
     {
         Revision++;
-
-        foreach (var pair in fogTiles)
-        {
-            var cell = pair.Key;
-            var renderer = pair.Value;
-            var visited = visitedCells.Contains(cell);
-            var mapped = mappedCells.Contains(cell);
-            var visible = visibleCells.Contains(cell);
-            // Remembered or mapped cells get a dim tint; never-seen cells are covered in black.
-            renderer.enabled = !visible && (visited || mapped);
-            if (renderer.enabled) renderer.sharedMaterial = visited ? visitedMaterial : mappedMaterial;
-            floorCovers[cell].enabled = !visible && !visited && !mapped;
-        }
-
-        foreach (var pair in wallCovers)
-        {
-            var known = false;
-            for (var dx = -1; dx <= 1 && !known; dx++)
-            for (var dy = -1; dy <= 1 && !known; dy++)
-                known = IsCellKnown(pair.Key + new Vector2Int(dx, dy));
-            pair.Value.enabled = !known;
-        }
+        DrawFogTexture();
 
         foreach (var enemy in enemies)
         {
@@ -256,6 +246,63 @@ public sealed class PrototypeFogOfWar : MonoBehaviour
                 enemy.SetVisible(visibleCells.Contains(PrototypeLevelGenerator.WorldToGrid(enemy.transform.position)));
             }
         }
+    }
+
+    /// <summary>Pixel Dungeon's four-cell rule, one pixel per cell corner.</summary>
+    private void DrawFogTexture()
+    {
+        if (fogTexture == null) return;
+        Grow(visibleCells, visibleGrown);
+        Grow(visitedCells, visitedGrown);
+        Grow(mappedCells, mappedGrown);
+
+        var width = gridSize.x + 1;
+        for (var y = 0; y <= gridSize.y; y++)
+        for (var x = 0; x <= gridSize.x; x++)
+        {
+            // Corner (x, y) is shared by cells (x-1..x, y-1..y); the outer border stays black.
+            Color32 color;
+            if (x == 0 || y == 0 || x == gridSize.x || y == gridSize.y) color = invisibleColor;
+            else if (AllFour(visibleGrown, x, y)) color = visibleColor;
+            else if (AllFour(visitedGrown, x, y)) color = visitedColor;
+            else if (AllFour(mappedGrown, x, y)) color = mappedColor;
+            else color = invisibleColor;
+            pixels[x + y * width] = color;
+        }
+        fogTexture.SetPixels32(pixels);
+        fogTexture.Apply(false, false);
+    }
+
+    private bool AllFour(bool[] grid, int x, int y)
+    {
+        var w = gridSize.x;
+        var i = x + y * w;
+        return grid[i] && grid[i - 1] && grid[i - w] && grid[i - w - 1];
+    }
+
+    /// <summary>Marks the cells and their 8 neighbours, so walls and doors on their edges count as seen.</summary>
+    private void Grow(HashSet<Vector2Int> cells, bool[] grid)
+    {
+        Array.Clear(grid, 0, grid.Length);
+        foreach (var cell in cells)
+        {
+            var cx = cell.x - gridOrigin.x;
+            var cy = cell.y - gridOrigin.y;
+            for (var dy = -1; dy <= 1; dy++)
+            for (var dx = -1; dx <= 1; dx++)
+            {
+                var x = cx + dx;
+                var y = cy + dy;
+                if (x >= 0 && y >= 0 && x < gridSize.x && y < gridSize.y) grid[x + y * gridSize.x] = true;
+            }
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (fogTexture != null) Destroy(fogTexture);
+        if (overlayMaterial != null) Destroy(overlayMaterial);
+        if (overlayMesh != null) Destroy(overlayMesh);
     }
 
     /// <summary>
@@ -410,24 +457,5 @@ public sealed class PrototypeFogOfWar : MonoBehaviour
         }
 
         return nearest;
-    }
-
-    private void CreateFogMaterials()
-    {
-        invisibleMaterial = CreateMaterial("Level Fog Invisible Material", invisibleColor);
-        visitedMaterial = CreateMaterial("Level Fog Visited Material", visitedColor);
-        mappedMaterial = CreateMaterial("Level Fog Mapped Material", mappedColor);
-    }
-
-    private static Material CreateMaterial(string materialName, Color color)
-    {
-        var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
-        var material = new Material(shader)
-        {
-            name = materialName,
-            color = color
-        };
-        if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
-        return material;
     }
 }
