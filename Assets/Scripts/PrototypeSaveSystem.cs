@@ -117,24 +117,30 @@ public sealed class PrototypeSaveData
 }
 
 /// <summary>
-/// Reads and writes the single game-in-progress slot as JSON in Application.persistentDataPath.
+/// Reads and writes the three game-in-progress slots as JSON in Application.persistentDataPath
+/// (slot 1 keeps the old single-slot file name, so an existing save shows up there). The main
+/// menu picks `ActiveSlot`; saving, deleting on death and continuing all use that slot.
 /// Kept separate from gameplay; PrototypeDungeonRun builds and applies the data.
 /// </summary>
 public static class PrototypeSaveSystem
 {
-    private const string FileName = "game_in_progress.json";
+    public const int SlotCount = 3;
     private static PrototypeSaveData pendingContinue;
 
-    private static string SavePath => Path.Combine(Application.persistentDataPath, FileName);
+    /// <summary>The slot the current run saves to (0-based).</summary>
+    public static int ActiveSlot { get; set; }
 
-    public static bool HasSave => File.Exists(SavePath);
+    private static string SlotPath(int slot) =>
+        Path.Combine(Application.persistentDataPath, slot <= 0 ? "game_in_progress.json" : $"game_in_progress_{slot + 1}.json");
+
+    public static bool HasSave(int slot) => File.Exists(SlotPath(slot));
 
     public static void Save(PrototypeSaveData data)
     {
         data.LastPlayedUtc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
         try
         {
-            File.WriteAllText(SavePath, JsonUtility.ToJson(data));
+            File.WriteAllText(SlotPath(ActiveSlot), JsonUtility.ToJson(data));
         }
         catch (Exception exception)
         {
@@ -142,12 +148,12 @@ public static class PrototypeSaveSystem
         }
     }
 
-    public static PrototypeSaveData Load()
+    public static PrototypeSaveData Load(int slot)
     {
-        if (!HasSave) return null;
+        if (!HasSave(slot)) return null;
         try
         {
-            return JsonUtility.FromJson<PrototypeSaveData>(File.ReadAllText(SavePath));
+            return JsonUtility.FromJson<PrototypeSaveData>(File.ReadAllText(SlotPath(slot)));
         }
         catch (Exception exception)
         {
@@ -156,11 +162,14 @@ public static class PrototypeSaveSystem
         }
     }
 
-    public static void Delete()
+    /// <summary>Deletes the active slot's save (a finished run).</summary>
+    public static void Delete() => Delete(ActiveSlot);
+
+    public static void Delete(int slot)
     {
         try
         {
-            if (HasSave) File.Delete(SavePath);
+            if (HasSave(slot)) File.Delete(SlotPath(slot));
         }
         catch (Exception exception)
         {

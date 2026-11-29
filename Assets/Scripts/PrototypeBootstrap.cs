@@ -120,6 +120,9 @@ public sealed class PrototypeBootstrap : MonoBehaviour
         player.AddComponent<PrototypeHeroDeath>();
         player.AddComponent<PrototypeHeroAttackAnimation>();
         player.AddComponent<PrototypeHeroBowAnimation>();
+        player.AddComponent<PrototypeHealthNumbers>();
+        player.AddComponent<PrototypeHeroStatusVisuals>();
+        player.AddComponent<PrototypeDamageShake>();
         player.AddComponent<PrototypePlayerInteraction>();
         player.AddComponent<PrototypeCombat>();
         player.AddComponent<PrototypeScrolls>();

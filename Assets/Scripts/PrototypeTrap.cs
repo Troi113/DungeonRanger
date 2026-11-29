@@ -104,7 +104,13 @@ public sealed class PrototypeTrap : MonoBehaviour
         SetVisualState(true, IsActivated);
         if (!wasHidden || !isActiveAndEnabled) return;
         PrototypeGameLog.Add($"You discover a hidden {TrapName} trap.");
-        // Discovered: it gets "dusted off" and slowly fades in from clear to solid.
+        PlayRevealAnimation();
+    }
+
+    /// <summary>Discovered (or set off while hidden): it gets "dusted off" and slowly fades in from clear to solid.</summary>
+    private void PlayRevealAnimation()
+    {
+        if (!isActiveAndEnabled) return;
         PrototypeTrapRevealEffect.Play(transform.position, PrototypeLevelGenerator.TileSize * 0.35f);
         StartCoroutine(FadeIn());
     }
@@ -188,8 +194,11 @@ public sealed class PrototypeTrap : MonoBehaviour
     public bool ActivateByItem()
     {
         if (IsActivated) return false;
+        var wasHidden = isHidden;
+        isHidden = false;
         IsActivated = true;
         SetVisualState(true, true);
+        if (wasHidden) PlayRevealAnimation();
         PrototypeGameLog.Add($"A thrown item sets off a {TrapName} trap.");
         if (trapType == PrototypeTrapType.Alarm) WakeAllEnemies();
         else if (trapType == PrototypeTrapType.Summoning) WakeOneEnemy();
@@ -226,8 +235,12 @@ public sealed class PrototypeTrap : MonoBehaviour
 
     private void Activate(PrototypePlayerStats stats)
     {
+        // Stepping on a hidden trap by accident reveals it with the same dust and fade-in.
+        var wasHidden = isHidden;
+        isHidden = false;
         IsActivated = true;
         SetVisualState(true, true);
+        if (wasHidden) PlayRevealAnimation();
 
         var statuses = stats.GetComponent<PrototypeStatusEffects>();
         PrototypeGameLog.Add($"You step on a {TrapName} trap! {TrapEffect}");

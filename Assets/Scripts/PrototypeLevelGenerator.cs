@@ -753,7 +753,8 @@ public sealed class PrototypeLevelGenerator
             var chestObject = new GameObject("Chest_Locked_01");
             chestObject.transform.SetParent(itemRoot, false);
             chestObject.transform.position = GridToWorld(chestCell, 0f);
-            chestObject.transform.rotation = Quaternion.LookRotation(Vector3.forward);
+            // The chest's front faces the camera (which looks along +Z from the south).
+            chestObject.transform.rotation = Quaternion.LookRotation(Vector3.back);
             var chestMaterial = CreateMaterial("Locked Chest Material", new Color(0.42f, 0.2f, 0.08f));
             var chestVisual = CreateCube("Chest_Visual", chestObject.transform, new Vector3(0f, 0.55f, 0f), new Vector3(1.8f, 1.1f, 1.3f), chestMaterial);
             DisableCollider(chestVisual);

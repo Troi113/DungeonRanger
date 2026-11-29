@@ -146,7 +146,10 @@ public sealed class PrototypeDoorFire : MonoBehaviour
         shape.scale = new Vector3(size.x, size.y * 0.9f, size.z + 0.1f);
         var velocity = particles.velocityOverLifetime;
         velocity.enabled = true;
+        // All velocity curves must share one mode (two constants).
+        velocity.x = new ParticleSystem.MinMaxCurve(0f, 0f);
         velocity.y = new ParticleSystem.MinMaxCurve(rise * 0.6f, rise);
+        velocity.z = new ParticleSystem.MinMaxCurve(0f, 0f);
         var sizeOverLife = particles.sizeOverLifetime;
         sizeOverLife.enabled = true;
         sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, additiveBlend
@@ -171,7 +174,7 @@ public sealed class PrototypeDoorFire : MonoBehaviour
     private static Material Additive() => additive != null ? additive : additive = ParticleMaterial("Door Fire", true);
     private static Material Alpha() => alpha != null ? alpha : alpha = ParticleMaterial("Door Smoke", false);
 
-    private static Material ParticleMaterial(string name, bool add)
+    internal static Material ParticleMaterial(string name, bool add)
     {
         var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default");
         var material = new Material(shader) { name = name };

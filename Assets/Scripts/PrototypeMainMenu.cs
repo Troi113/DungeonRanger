@@ -18,10 +18,18 @@ public sealed class PrototypeMainMenu : MonoBehaviour
         new GameObject("MainMenuUI").AddComponent<PrototypeMainMenu>();
     }
 
-    private enum MenuView { Main, GamesInProgress, ConfirmNewGame, Leaderboards, Settings }
+    private enum MenuView { Main, GamesInProgress, ConfirmDelete, Leaderboards, Settings }
 
     private MenuView view = MenuView.Main;
-    private PrototypeSaveData savedGame;
+    private readonly PrototypeSaveData[] savedGames = new PrototypeSaveData[PrototypeSaveSystem.SlotCount];
+    private int deleteSlot = -1;
+
+    /// <summary>Switches panel; opening any panel other than the title screen plays the menu clap.</summary>
+    private void Open(MenuView next)
+    {
+        if (next != view && next != MenuView.Main) PrototypeSfx.MenuOpen();
+        view = next;
+    }
 
     private void OnGUI()
     {
@@ -31,7 +39,7 @@ public sealed class PrototypeMainMenu : MonoBehaviour
         {
             case MenuView.Main: DrawMain(); break;
             case MenuView.GamesInProgress: DrawGamesInProgress(); break;
-            case MenuView.ConfirmNewGame: DrawConfirmNewGame(); break;
+            case MenuView.ConfirmDelete: DrawConfirmDelete(); break;
             case MenuView.Leaderboards: DrawLeaderboards(); break;
             case MenuView.Settings: DrawSettings(); break;
         }
@@ -62,62 +70,80 @@ public sealed class PrototypeMainMenu : MonoBehaviour
         // Main-menu art is 64x32; drawn at whole-number scales to stay crisp.
         if (PrototypeUITheme.ImageButton(new Rect(x + width * 0.5f - 128f, y + 116f, 256f, 128f), PrototypeUITheme.MenuButton(16)))
         {
-            savedGame = PrototypeSaveSystem.Load();
-            view = MenuView.GamesInProgress;
+            LoadSlots();
+            Open(MenuView.GamesInProgress);
         }
-        if (PrototypeUITheme.Button(new Rect(x + 70f, y + 256f, width - 140f, 48f), "Leaderboards")) view = MenuView.Leaderboards;
-        if (PrototypeUITheme.Button(new Rect(x + 70f, y + 314f, width - 140f, 48f), "Settings")) view = MenuView.Settings;
+        if (PrototypeUITheme.Button(new Rect(x + 70f, y + 256f, width - 140f, 48f), "Leaderboards")) Open(MenuView.Leaderboards);
+        if (PrototypeUITheme.Button(new Rect(x + 70f, y + 314f, width - 140f, 48f), "Settings")) Open(MenuView.Settings);
         if (PrototypeUITheme.ImageButton(new Rect(x + width * 0.5f - 96f, y + 380f, 192f, 96f), PrototypeUITheme.MenuButton(13)))
             Application.Quit();
     }
 
-    private void DrawGamesInProgress()
+    private void LoadSlots()
     {
-        var hasSave = savedGame != null;
-        var panel = Panel(460f, hasSave ? 330f : 280f, "Games in Progress", PrototypeUITheme.Castle);
-        var x = panel.x + 40f;
-        var width = panel.width - 80f;
-        var y = panel.y + 80f;
-
-        if (hasSave)
-        {
-            var played = savedGame.LastPlayedLocal;
-            var playedText = played == System.DateTime.MinValue ? "unknown" : played.ToString("MMM d, yyyy  h:mm tt");
-            var floorText = savedGame.Floor >= 5 ? "Floor 5 (Goo)" : $"Floor {savedGame.Floor}";
-            var slot = new Rect(x, y, width, 76f);
-            var hovered = slot.Contains(Event.current.mousePosition);
-            PrototypeUITheme.DrawSlot(slot, false, hovered);
-            PrototypeUITheme.DrawIcon(new Rect(slot.x + 16f, slot.y + 16f, 44f, 44f), PrototypeUITheme.Bow);
-            PrototypeUITheme.Label(new Rect(slot.x + 72f, slot.y + 10f, slot.width - 84f, 30f), $"Continue  -  {floorText}", 17, PrototypeUITheme.Gold, TextAnchor.MiddleLeft, true);
-            PrototypeUITheme.Label(new Rect(slot.x + 72f, slot.y + 40f, slot.width - 84f, 26f), $"Last played: {playedText}", 13, PrototypeUITheme.Parchment);
-            if (GUI.Button(slot, GUIContent.none, GUIStyle.none))
-            {
-                PrototypeSaveSystem.RequestContinue(savedGame);
-                StartGameplay();
-            }
-            y += 96f;
-        }
-        else
-        {
-            PrototypeUITheme.Label(new Rect(x, y, width, 30f), "No game in progress.", 15, PrototypeUITheme.Muted, TextAnchor.MiddleCenter);
-            y += 50f;
-        }
-
-        if (PrototypeUITheme.Button(new Rect(x, y, width, 48f), "New Game"))
-        {
-            if (hasSave) view = MenuView.ConfirmNewGame;
-            else StartNewGame();
-        }
-        if (PrototypeUITheme.Button(new Rect(x, y + 64f, width, 48f), "Back")) view = MenuView.Main;
+        for (var i = 0; i < savedGames.Length; i++) savedGames[i] = PrototypeSaveSystem.Load(i);
     }
 
-    private void DrawConfirmNewGame()
+    /// <summary>Three save slots: continue or delete a saved run, or start a new game in an empty slot.</summary>
+    private void DrawGamesInProgress()
     {
-        var panel = Panel(460f, 260f, "New Game", PrototypeUITheme.Exclamation);
+        const float slotHeight = 84f;
+        var panel = Panel(540f, 150f + PrototypeSaveSystem.SlotCount * (slotHeight + 14f) + 60f, "Games in Progress", PrototypeUITheme.Castle);
+        var x = panel.x + 36f;
+        var width = panel.width - 72f;
+        var y = panel.y + 80f;
+
+        for (var i = 0; i < savedGames.Length; i++)
+        {
+            var save = savedGames[i];
+            var slot = new Rect(x, y, width, slotHeight);
+            if (save != null)
+            {
+                var played = save.LastPlayedLocal;
+                var playedText = played == System.DateTime.MinValue ? "unknown" : played.ToString("MMM d, yyyy  h:mm tt");
+                var floorText = save.Floor >= 5 ? "Floor 5 (Goo)" : $"Floor {save.Floor}";
+                var main = new Rect(slot.x, slot.y, slot.width - 120f, slot.height);
+                PrototypeUITheme.DrawSlot(main, false, main.Contains(Event.current.mousePosition));
+                PrototypeUITheme.DrawIcon(new Rect(main.x + 14f, main.y + 18f, 44f, 44f), PrototypeUITheme.Bow);
+                PrototypeUITheme.Label(new Rect(main.x + 70f, main.y + 8f, main.width - 80f, 28f), $"Slot {i + 1}:  Continue  -  {floorText}", 16, PrototypeUITheme.Gold, TextAnchor.MiddleLeft, true);
+                PrototypeUITheme.Label(new Rect(main.x + 70f, main.y + 34f, main.width - 80f, 22f), $"Level {save.Level}   Score {save.Score}   {PrototypeLeaderboard.FormatTime(save.ElapsedSeconds)}", 13, PrototypeUITheme.Parchment);
+                PrototypeUITheme.Label(new Rect(main.x + 70f, main.y + 56f, main.width - 80f, 20f), $"Last played: {playedText}", 12, PrototypeUITheme.Muted);
+                if (GUI.Button(main, GUIContent.none, GUIStyle.none))
+                {
+                    PrototypeSaveSystem.ActiveSlot = i;
+                    PrototypeSaveSystem.RequestContinue(save);
+                    StartGameplay();
+                }
+                if (PrototypeUITheme.Button(new Rect(slot.xMax - 108f, slot.y + 18f, 108f, 48f), "Delete"))
+                {
+                    deleteSlot = i;
+                    Open(MenuView.ConfirmDelete);
+                }
+            }
+            else
+            {
+                PrototypeUITheme.DrawSlot(slot, false, false);
+                PrototypeUITheme.Label(new Rect(slot.x + 20f, slot.y, 200f, slot.height), $"Slot {i + 1}:  Empty", 16, PrototypeUITheme.Muted, TextAnchor.MiddleLeft, true);
+                if (PrototypeUITheme.Button(new Rect(slot.xMax - 180f, slot.y + 18f, 168f, 48f), "New Game")) StartNewGame(i);
+            }
+            y += slotHeight + 14f;
+        }
+
+        if (PrototypeUITheme.Button(new Rect(x, y + 10f, width, 48f), "Back")) Open(MenuView.Main);
+    }
+
+    private void DrawConfirmDelete()
+    {
+        var panel = Panel(460f, 260f, "Delete Game", PrototypeUITheme.Exclamation);
         PrototypeUITheme.Label(new Rect(panel.x + 36f, panel.y + 76f, panel.width - 72f, 56f),
-            "Starting a new game will erase your game in progress.", 15, PrototypeUITheme.Parchment, TextAnchor.MiddleCenter, false, true);
-        if (PrototypeUITheme.Button(new Rect(panel.x + 36f, panel.y + 160f, 180f, 48f), "Start New Game")) StartNewGame();
-        if (PrototypeUITheme.Button(new Rect(panel.xMax - 216f, panel.y + 160f, 180f, 48f), "Cancel")) view = MenuView.GamesInProgress;
+            $"Delete the game in Slot {deleteSlot + 1}? This cannot be undone.", 15, PrototypeUITheme.Parchment, TextAnchor.MiddleCenter, false, true);
+        if (PrototypeUITheme.Button(new Rect(panel.x + 36f, panel.y + 160f, 180f, 48f), "Delete"))
+        {
+            PrototypeSaveSystem.Delete(deleteSlot);
+            LoadSlots();
+            Open(MenuView.GamesInProgress);
+        }
+        if (PrototypeUITheme.Button(new Rect(panel.xMax - 216f, panel.y + 160f, 180f, 48f), "Cancel")) Open(MenuView.GamesInProgress);
     }
 
     private void DrawLeaderboards()
@@ -148,7 +174,7 @@ public sealed class PrototypeMainMenu : MonoBehaviour
                 PrototypeUITheme.Label(new Rect(x + 310f, rowY, 140f, 28f), e.DateText, 13, PrototypeUITheme.Muted);
             }
         }
-        if (PrototypeUITheme.Button(new Rect(panel.x + 40f, panel.yMax - 72f, panel.width - 80f, 48f), "Back")) view = MenuView.Main;
+        if (PrototypeUITheme.Button(new Rect(panel.x + 40f, panel.yMax - 72f, panel.width - 80f, 48f), "Back")) Open(MenuView.Main);
     }
 
     private void DrawSettings()
@@ -161,12 +187,13 @@ public sealed class PrototypeMainMenu : MonoBehaviour
         if (!Mathf.Approximately(volume, PrototypeSettings.Volume)) PrototypeSettings.SetVolume(volume);
         if (PrototypeUITheme.Button(new Rect(x, panel.y + 152f, width, 46f), PrototypeSettings.Fullscreen ? "Fullscreen: On" : "Fullscreen: Off"))
             PrototypeSettings.SetFullscreen(!PrototypeSettings.Fullscreen);
-        if (PrototypeUITheme.Button(new Rect(x, panel.y + 250f, width, 46f), "Back")) view = MenuView.Main;
+        if (PrototypeUITheme.Button(new Rect(x, panel.y + 250f, width, 46f), "Back")) Open(MenuView.Main);
     }
 
-    private static void StartNewGame()
+    private static void StartNewGame(int slot)
     {
-        PrototypeSaveSystem.Delete();
+        PrototypeSaveSystem.ActiveSlot = slot;
+        PrototypeSaveSystem.Delete(slot);
         PrototypeSaveSystem.RequestContinue(null);
         StartGameplay();
     }

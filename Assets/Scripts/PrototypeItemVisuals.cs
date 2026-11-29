@@ -5,7 +5,8 @@ using UnityEngine;
 /// Presentation only: 3D models for items on the floor, in flight and in the ranger's hand, from
 /// the Poly Pizza models in Resources/Items (see Docs/CREDITS.md): sword, dagger (the knife),
 /// axe, spear, potion bottle (glass, cork, and liquid tinted with the potion's color for this
-/// run), bread loaf (food ration) and key. The models are stored upright (+Y), longest side 1,
+/// run), bread loaf (food ration) and key; plus the project's own low-poly cloth, leather and
+/// mail armor and scroll (Resources/Items, made by Tools/make_item_models.py). The models are stored upright (+Y), longest side 1,
 /// resting on y = 0, with the weapons' grips at the bottom. Returns null for items without a
 /// model; callers then use their simple shapes.
 /// </summary>
@@ -34,9 +35,19 @@ public static class PrototypeItemVisuals
             case "spear": return Folder + "Spear/spear";
             case "food": return Folder + "Loaf/loaf";
             case "key": return Folder + "Key/key";
+            case "cloth_armor": return Folder + "ClothArmor/cloth_armor";
+            case "leather_armor": return Folder + "LeatherArmor/leather_armor";
+            case "mail_armor": return Folder + "MailArmor/mail_armor";
         }
+        if (PrototypeScrolls.IsScroll(itemId)) return Folder + "Scroll/scroll";
         return PrototypePotions.IsPotion(itemId) ? Folder + "Potion/potion" : null;
     }
+
+    /// <summary>Items that keep their upright pose (potions, bread, scrolls lying along their roll, armor) instead of tipping onto a side.</summary>
+    public static bool StandsUpright(string itemId) =>
+        PrototypePotions.IsPotion(itemId) || itemId == "food" || PrototypeScrolls.IsScroll(itemId) || IsArmor(itemId);
+
+    private static bool IsArmor(string itemId) => itemId == "cloth_armor" || itemId == "leather_armor" || itemId == "mail_armor";
 
     /// <summary>Length (world units) of a weapon held in the hand, and how far up from its bottom the grip is.</summary>
     public static bool HeldSize(string itemId, out float length, out float grip)
@@ -74,6 +85,8 @@ public static class PrototypeItemVisuals
     public static float DisplaySize(string itemId)
     {
         if (PrototypePotions.IsPotion(itemId)) return 0.8f;
+        if (PrototypeScrolls.IsScroll(itemId)) return 0.9f;
+        if (IsArmor(itemId)) return 1.2f;
         return itemId switch { "food" => 1f, "key" => 0.9f, "knife" => 1.1f, "spear" => 2.2f, _ => 1.5f };
     }
 
@@ -85,10 +98,11 @@ public static class PrototypeItemVisuals
     {
         var holder = Create(itemId, parent, DisplaySize(itemId) * FloorScale, true);
         if (holder == null) return null;
-        var upright = PrototypePotions.IsPotion(itemId) || itemId == "food";
         var turn = 0;
         foreach (var c in itemId) turn = (turn * 31 + c) % 360;
-        holder.transform.localRotation = Quaternion.Euler(0f, turn, 0f) * (upright ? Quaternion.identity : Quaternion.Euler(0f, 0f, 90f));
+        // Armor lies flat on its back, front up, like clothes dropped on the floor.
+        var pose = IsArmor(itemId) ? Quaternion.Euler(-90f, 0f, 0f) : StandsUpright(itemId) ? Quaternion.identity : Quaternion.Euler(0f, 0f, 90f);
+        holder.transform.localRotation = Quaternion.Euler(0f, turn, 0f) * pose;
         // Lift so the lowest point sits on the floor.
         var lowest = float.MaxValue;
         holder.GetComponentsInChildren(true, RendererBuffer);

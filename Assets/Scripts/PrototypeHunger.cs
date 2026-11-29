@@ -53,7 +53,7 @@ public sealed class PrototypeHunger : MonoBehaviour
             var paralyzed = statuses != null && statuses.IsParalyzed;
             if (Random.value < 0.3f && (stats.CurrentHealth > 1 || !paralyzed))
             {
-                PrototypeGameUI.ShowNotice("You are starving!");
+                PrototypeGameUI.ShowNotice("You are famished!");
                 PrototypeGameLog.Add("Starvation gnaws at you.");
                 stats.TakeDamage(1);
             }
@@ -61,7 +61,7 @@ public sealed class PrototypeHunger : MonoBehaviour
         }
 
         var newLevel = level + Step;
-        if (newLevel >= StarvingLevel) PrototypeGameUI.ShowNotice("You are starving!");
+        if (newLevel >= StarvingLevel) PrototypeGameUI.ShowNotice("You are famished!");
         else if (newLevel >= HungryLevel && level < HungryLevel) PrototypeGameUI.ShowNotice("You are hungry.");
         level = Mathf.Min(newLevel, StarvingLevel);
     }

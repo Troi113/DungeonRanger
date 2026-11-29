@@ -71,7 +71,15 @@ public sealed class PrototypePlayerMovement : MonoBehaviour
 
         // Goo's slime slows the ranger and prevents tumbling.
         var slimed = PrototypeSlimeTrail.IsSlimed(transform.position);
-        if (!slimed && !IsTumbling && Time.time >= nextTumbleTime && IsShiftPressedThisFrame())
+        // Paralysis (and being gripped) also rules out tumbling, and stops a tumble already under way.
+        var statusEffects = GetComponent<PrototypeStatusEffects>();
+        var held = statusEffects != null && statusEffects.IsMovementBlocked;
+        if (held && IsTumbling)
+        {
+            IsTumbling = false;
+            transform.rotation = tumbleStartRotation;
+        }
+        if (!slimed && !held && !IsTumbling && Time.time >= nextTumbleTime && IsShiftPressedThisFrame())
         {
             BeginTumble();
         }
@@ -90,8 +98,7 @@ public sealed class PrototypePlayerMovement : MonoBehaviour
         if (Keyboard.current.wKey.isPressed) input.y += 1f;
 
         input = Vector2.ClampMagnitude(input, 1f);
-        var statusEffects = GetComponent<PrototypeStatusEffects>();
-        if (statusEffects != null && statusEffects.IsMovementBlocked)
+        if (held)
         {
             input = Vector2.zero;
         }

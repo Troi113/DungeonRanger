@@ -4,7 +4,8 @@ using UnityEngine;
 /// <summary>
 /// Presentation only: dresses a generated floor with KayKit Dungeon Pack models in a sewer
 /// style. Each Floor_* cube and Wall_* cube keeps its collider and logic but has its renderer
-/// hidden and a fitted model placed over it. Floors mix plain, rocky, and grate tiles; walls
+/// hidden and a fitted model placed over it. Floors mix plain, rocky, and big grate tiles, all
+/// sized and levelled from the plain tile so they meet without steps or seams; walls
 /// mix plain, cracked, and broken pieces; some walls get a torch with a warm light.
 /// Choices use a seeded random so a floor looks the same every time it is built.
 /// </summary>
@@ -15,10 +16,14 @@ public static class PrototypeDungeonDressing
     // A slight green-grey tint for damp sewer stone.
     private static readonly Color SewerTint = new(0.78f, 0.86f, 0.78f);
     private static readonly string[] FloorPieces = { "floor_tile_large", "floor_tile_large_rocks", "floor_tile_big_grate", "floor_tile_grate" };
-    private static readonly float[] FloorWeights = { 0.62f, 0.18f, 0.1f, 0.1f };
+    // The small grate covers only part of a cell (the ground showed through beside it), so it is
+    // no longer used; its share goes to the full-cell big grate.
+    private static readonly float[] FloorWeights = { 0.62f, 0.18f, 0.2f, 0f };
     private static readonly string[] WallPieces = { "wall", "wall_cracked", "wall_broken" };
     private static readonly float[] WallWeights = { 0.75f, 0.2f, 0.05f };
     private const float TorchChance = 0.08f;
+    // Floor pieces overlap a hair so no seams show between neighbouring tiles.
+    private const float FloorOverlap = 1.015f;
     private const float WallDepth = 0.6f;
 
     /// <summary>The shared damp sewer stone used for floors, walls and stairs.</summary>
@@ -40,27 +45,32 @@ public static class PrototypeDungeonDressing
 
         var dressing = new GameObject("Level_Dressing").transform;
         dressing.SetParent(floorRoot, false);
-        foreach (var floor in floors) DressFloor(floor, dressing, material, random);
+        // Every floor piece is sized and levelled from the plain tile, so all tiles share one
+        // scale and one walking surface (sizing each piece by its own bounds left steps and gaps).
+        var plainPath = Folder + FloorPieces[0];
+        var plain = PrototypeKayKit.Prefab(plainPath);
+        var reference = plain != null ? PrototypeKayKit.LocalBounds(plainPath, plain) : new Bounds(Vector3.zero, Vector3.one);
+        foreach (var floor in floors) DressFloor(floor, dressing, material, random, reference);
         foreach (var wall in walls) DressWall(wall, dressing, material, random, floorCells);
     }
 
-    private static void DressFloor(Transform floor, Transform parent, Material material, System.Random random)
+    private static void DressFloor(Transform floor, Transform parent, Material material, System.Random random, Bounds reference)
     {
         var path = Folder + FloorPieces[Pick(FloorWeights, random)];
         var prefab = PrototypeKayKit.Prefab(path);
         if (prefab == null) return;
         HideCube(floor);
         var bounds = PrototypeKayKit.LocalBounds(path, prefab);
-        var size = Mathf.Max(bounds.size.x, bounds.size.z);
+        var size = Mathf.Max(reference.size.x, reference.size.z);
         var scale = size > 0.001f ? floor.lossyScale.x / size : 1f;
         var piece = PrototypeKayKit.Spawn(prefab, parent, material).transform;
         piece.name = "Dress_" + floor.name;
-        piece.localScale = Vector3.one * scale;
+        piece.localScale = new Vector3(scale * FloorOverlap, scale, scale * FloorOverlap);
         piece.rotation = Quaternion.Euler(0f, 90f * random.Next(4), 0f);
-        // Top of the tile sits at the floor cube's top (y = 0).
+        // The plain tile's top sits at the floor cube's top (y = 0); other pieces use the same level.
         var top = floor.position.y + floor.lossyScale.y * 0.5f;
         var center = piece.rotation * new Vector3(bounds.center.x, 0f, bounds.center.z) * scale;
-        piece.position = new Vector3(floor.position.x - center.x, top - bounds.max.y * scale, floor.position.z - center.z);
+        piece.position = new Vector3(floor.position.x - center.x, top - reference.max.y * scale, floor.position.z - center.z);
     }
 
     private static void DressWall(Transform wall, Transform parent, Material material, System.Random random, HashSet<Vector2Int> floorCells)

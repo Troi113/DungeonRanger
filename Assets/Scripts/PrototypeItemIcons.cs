@@ -94,7 +94,7 @@ public sealed class PrototypeItemIcons : MonoBehaviour
         var holder = new GameObject($"Icon_{itemId}").transform;
         holder.SetParent(transform, false);
         var model = PrototypeItemVisuals.Create(itemId, holder, 1f, true);
-        var upright = PrototypePotions.IsPotion(itemId) || itemId == "food";
+        var upright = PrototypeItemVisuals.StandsUpright(itemId);
         if (model == null) BuildBlock(itemId, holder);
         // Long items (weapons, key) lie diagonally like classic item icons; potions and bread stand in a 3/4 view.
         holder.localRotation = model != null && !upright

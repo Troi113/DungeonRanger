@@ -12,9 +12,10 @@ public sealed class PrototypeCameraFollow : MonoBehaviour
     private static float shakeUntil;
     private static float shakeLength = 0.1f;
 
-    /// <summary>Shakes the camera; stronger shakes override weaker ones. Uses unscaled time.</summary>
+    /// <summary>Shakes the camera; stronger shakes override weaker ones. Uses unscaled time. Off when Settings say so.</summary>
     public static void AddShake(float strength, float seconds)
     {
+        if (!PrototypeSettings.ScreenShake) return;
         var remaining = Mathf.Max(0f, shakeUntil - Time.unscaledTime);
         if (strength < shakeStrength && remaining > 0f) return;
         shakeStrength = strength;

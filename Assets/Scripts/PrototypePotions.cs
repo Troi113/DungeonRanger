@@ -7,7 +7,8 @@ using UnityEngine;
 /// ("crimson potion"); a potion is identified when drunk (Liquid Flame also when it shatters in
 /// view) or with a Scroll of Identify. Drinking applies the effect to the ranger; a thrown potion
 /// shatters where it lands: Liquid Flame bursts into fire, the others splash harmlessly.
-///   Healing       - restores all health, cures poison, toxic gas, and bleeding.
+///   Healing       - restores all health gradually (over `healingTurns` turns, starting once play
+///                   resumes), and cures poison, toxic gas, and bleeding at once.
 ///   Strength      - +1 Strength, permanently.
 ///   Experience    - gains enough experience for the next level.
 ///   Invisibility  - enemies cannot see the ranger for a while; attacking ends it.
@@ -23,6 +24,7 @@ public sealed class PrototypePotions : MonoBehaviour
     public const string LiquidFlame = "potion_liquid_flame";
 
     [SerializeField] private float invisibilitySeconds = 15f;
+    [SerializeField] private int healingTurns = 5;
     // Liquid Flame lights its cell and the 8 around it; each burns this many ticks (0.5 s each).
     private const int LiquidFlameFire = 8;
 
@@ -99,7 +101,7 @@ public sealed class PrototypePotions : MonoBehaviour
             return $"This flask contains a swirling {Colors[colorIndex[id]]} liquid. Who knows what it will do when drunk or thrown?";
         return id switch
         {
-            Healing => "Instantly restores you to full health and cures poison and bleeding.",
+            Healing => "Gradually restores you to full health and cures poison and bleeding.",
             Strength => "Permanently increases your Strength by 1.",
             Experience => "Instantly raises your experience level.",
             Invisibility => "Makes you invisible for a while: enemies cannot see you. Attacking ends it.",
@@ -116,9 +118,10 @@ public sealed class PrototypePotions : MonoBehaviour
         switch (id)
         {
             case Healing:
-                stats.HealFully();
+                if (statuses != null) statuses.Regenerate(stats.MaxHealth - stats.CurrentHealth, healingTurns);
+                else stats.HealFully();
                 statuses?.Cure(PrototypeStatusEffectType.Poisoned, PrototypeStatusEffectType.Toxic, PrototypeStatusEffectType.Bleeding);
-                return "Your wounds heal completely.";
+                return "Your wounds begin to heal.";
             case Strength:
                 stats.AddStrength(1);
                 return $"Newfound strength surges through your body. (STR {stats.Strength})";

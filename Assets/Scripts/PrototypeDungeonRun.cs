@@ -62,6 +62,20 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
     private bool runEnded;
     public int Floor { get; private set; }
     public bool Victory { get; private set; }
+    /// <summary>The current floor's fog of war (for the minimap), or null.</summary>
+    public PrototypeFogOfWar CurrentFog => floors.TryGetValue(Floor, out var state) ? state.Fog : null;
+
+    /// <summary>The current floor's up and down stairs positions (floor 5 has no down stairs).</summary>
+    public bool TryGetStairs(out Vector3 up, out Vector3 down, out bool hasDown)
+    {
+        up = down = Vector3.zero;
+        hasDown = Floor < 5;
+        if (!floors.TryGetValue(Floor, out var state)) return false;
+        up = state.UpPosition;
+        down = state.DownPosition;
+        return true;
+    }
+
     /// <summary>Parent for items dropped or thrown on the current floor.</summary>
     public Transform CurrentFloorRoot => floorRoot != null ? floorRoot.transform : transform;
 
@@ -215,6 +229,26 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         MovePlayer(state.UpPosition);
     }
 
+    /// <summary>
+    /// Pixel Dungeon sewer water on floors 1-4: Patch.generate(0.45, 5), or 0.60 on a "water
+    /// feeling" floor (1 in 10 below floor 1), painted only on plain floor: stairs, doorways,
+    /// traps and the chest stay dry. Its own seeded random, so the rest of the floor is unchanged.
+    /// </summary>
+    private static void CreateSewerWater(int floorNumber, int seed, PrototypeLevelGenerator.Layout layout, FloorState state)
+    {
+        var flooded = floorNumber > 1 && new System.Random(seed + 9292).Next(10) == 0;
+        var dry = new List<Vector2Int>
+        {
+            PrototypeLevelGenerator.WorldToGrid(layout.PlayerSpawn),
+            PrototypeLevelGenerator.WorldToGrid(layout.ExitSpawn)
+        };
+        foreach (var door in state.Root.GetComponentsInChildren<PrototypeDoor>(true)) { dry.Add(door.Cell); dry.Add(door.Cell + door.Direction); }
+        foreach (var trap in state.Traps) dry.Add(PrototypeLevelGenerator.WorldToGrid(trap.transform.position));
+        if (state.Chest != null) dry.Add(PrototypeLevelGenerator.WorldToGrid(state.Chest.transform.position));
+        PrototypeSewerWater.Create(state.Root.transform, layout.WalkableCells, seed,
+            flooded ? PrototypeSewerWater.FloodedFill : PrototypeSewerWater.SewerFill, 5, dry);
+    }
+
     /// <summary>Generates a floor from the run seed, applying saved changes when restoring.</summary>
     private FloorState BuildFloor(int floorNumber, PrototypeFloorSave saved)
     {
@@ -238,6 +272,8 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         for (var i = 0; i < state.GeneratedPickups.Length; i++) state.GeneratedPickups[i].GeneratedIndex = i;
         state.Traps = floorRoot.GetComponentsInChildren<PrototypeTrap>(true);
         state.Chest = floorRoot.GetComponentInChildren<PrototypeChest>(true);
+
+        if (floorNumber < 5) CreateSewerWater(floorNumber, seed, layout, state);
 
         if (floorNumber < 5)
         {
@@ -281,7 +317,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         // Pixel Dungeon blobs (gas and fire) live on this floor's grid.
         floorRoot.AddComponent<PrototypeBlobs>().Initialize(layout.WalkableCells, layout.BlockedEdges, floorNumber);
         state.Fog = floorRoot.AddComponent<PrototypeFogOfWar>();
-        state.Fog.Initialize(player, layout.WalkableCells, floorRoot.transform, layout.BlockedEdges);
+        state.Fog.Initialize(player, layout.WalkableCells, floorRoot.transform, layout.BlockedEdges, layout.RoomBounds);
         if (saved != null) state.Fog.RestoreExplored(DecodeCells(saved.VisitedCells), DecodeCells(saved.MappedCells));
         return state;
     }

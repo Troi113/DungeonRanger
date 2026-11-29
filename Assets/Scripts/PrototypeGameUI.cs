@@ -85,6 +85,7 @@ public sealed class PrototypeGameUI : MonoBehaviour
         if (++combatLogKeyCount < CombatLogPresses) return;
         combatLogKeyCount = 0;
         showCombatLog = !showCombatLog;
+        if (showCombatLog) PrototypeSfx.MenuOpen();
         ShowNotice(showCombatLog ? "Log shown." : "Log hidden.");
     }
 
@@ -143,12 +144,14 @@ public sealed class PrototypeGameUI : MonoBehaviour
                 IsInventoryOpen = false;
                 itemActionsOpen = false;
                 IsPauseMenuOpen = true;
+                PrototypeSfx.MenuOpen();
                 ApplyPause();
             }
         }
         else if (!IsPauseMenuOpen && !IsInventoryOpen && stats != null && !stats.IsDead && Keyboard.current.oKey.wasPressedThisFrame)
         {
             IsTalentsOpen = !IsTalentsOpen;
+            if (IsTalentsOpen) PrototypeSfx.MenuOpen();
             ApplyPause();
         }
         else if (IsTalentsOpen)
@@ -158,6 +161,7 @@ public sealed class PrototypeGameUI : MonoBehaviour
         else if (!IsPauseMenuOpen && stats != null && !stats.IsDead && Keyboard.current.iKey.wasPressedThisFrame)
         {
             IsInventoryOpen = !IsInventoryOpen;
+            if (IsInventoryOpen) PrototypeSfx.MenuOpen();
             itemActionsOpen = false;
             targetingScroll = -1;
             inventoryMessage = null;
@@ -210,6 +214,7 @@ public sealed class PrototypeGameUI : MonoBehaviour
         inventoryCursor = index;
         actionCursor = 0;
         itemActionsOpen = true;
+        PrototypeSfx.MenuOpen();
         inventoryMessage = null;
     }
 
@@ -222,6 +227,7 @@ public sealed class PrototypeGameUI : MonoBehaviour
 
         PrototypeUITheme.BeginScaledGui();
         DrawHud();
+        PrototypeFloatingText.Draw();
         if (showCombatLog) DrawCombatLog();
 
         var currentTarget = interaction != null ? interaction.CurrentTarget : null;
@@ -279,12 +285,10 @@ public sealed class PrototypeGameUI : MonoBehaviour
         PrototypeUITheme.DrawBar(bar, healthFraction, new Color(0.78f, 0.12f, 0.1f));
         PrototypeUITheme.Label(bar, $"{stats.CurrentHealth} / {stats.MaxHealth}", 14, PrototypeUITheme.Parchment, TextAnchor.MiddleCenter, true);
 
-        var hungerState = hunger != null ? hunger.State : PrototypeHungerState.Satiated;
-        var hungerColor = hungerState == PrototypeHungerState.Starving ? PrototypeUITheme.Danger
-            : hungerState == PrototypeHungerState.Hungry ? PrototypeUITheme.Warning : PrototypeUITheme.Parchment;
-        PrototypeUITheme.DrawIcon(new Rect(left.x + 18f, left.y + 54f, 32f, 32f), PrototypeUITheme.Bread);
-        PrototypeUITheme.Label(new Rect(left.x + 58f, left.y + 54f, left.width - 76f, 32f), hungerState.ToString(), 16, hungerColor, TextAnchor.MiddleLeft, true);
-        PrototypeUITheme.Label(new Rect(left.x + 58f, left.y + 54f, left.width - 76f, 32f), $"Lv {stats.Level}   STR {stats.Strength}", 16, PrototypeUITheme.Gold, TextAnchor.MiddleRight, true);
+        // Hunger is shown only as a debuff tag (Hungry / Famished) under the panel.
+        PrototypeUITheme.DrawIcon(new Rect(left.x + 18f, left.y + 54f, 32f, 32f), PrototypeUITheme.Star);
+        PrototypeUITheme.Label(new Rect(left.x + 58f, left.y + 54f, left.width - 76f, 32f), $"Level {stats.Level}", 16, PrototypeUITheme.Gold, TextAnchor.MiddleLeft, true);
+        PrototypeUITheme.Label(new Rect(left.x + 58f, left.y + 54f, left.width - 76f, 32f), $"STR {stats.Strength}", 16, PrototypeUITheme.Gold, TextAnchor.MiddleRight, true);
         // Thin experience bar under the panel.
         PrototypeUITheme.DrawBar(new Rect(left.x + 12f, left.yMax - 10f, left.width - 24f, 8f),
             stats.ExperienceToLevel > 0 ? (float)stats.Experience / stats.ExperienceToLevel : 0f, new Color(0.35f, 0.75f, 1f));
@@ -298,7 +302,13 @@ public sealed class PrototypeGameUI : MonoBehaviour
             PrototypeUITheme.Label(new Rect(cheat.x + 52f, cheat.y, cheat.width - 64f, cheat.height), "One-hit bow cheat ON", 14, PrototypeUITheme.Gold, TextAnchor.MiddleLeft, true);
         }
 
-        var right = new Rect(PrototypeUITheme.Width - 246f, 16f, 230f, 130f);
+        // Minimap in the top right corner.
+        var mapPanel = new Rect(PrototypeUITheme.Width - 246f, 16f, 230f, 230f);
+        PrototypeUITheme.DrawPanel(mapPanel, 0.35f);
+        minimap.Draw(new Rect(mapPanel.x + 14f, mapPanel.y + 14f, mapPanel.width - 28f, mapPanel.height - 28f), run, stats.transform.position);
+
+        // Floor, score, time and key hints in the bottom left corner.
+        var right = new Rect(16f, PrototypeUITheme.Height - 146f, 230f, 130f);
         PrototypeUITheme.DrawPanel(right);
         if (run != null)
         {
@@ -320,10 +330,11 @@ public sealed class PrototypeGameUI : MonoBehaviour
     }
 
     private readonly System.Collections.Generic.List<PrototypeStatusEffectType> activeBuffs = new();
+    private readonly PrototypeMinimap minimap = new();
 
     /// <summary>
     /// Pixel Dungeon's buff indicator: one small tag per active buff or debuff (and the Hungry /
-    /// Starving hunger debuffs) with its time left. Returns the y below the row.
+    /// Famished hunger debuffs) with its own icon and time left. Returns the y below the row.
     /// </summary>
     private float DrawBuffIndicator(float y)
     {
@@ -348,12 +359,12 @@ public sealed class PrototypeGameUI : MonoBehaviour
             x += tagWidth + 4f;
         }
 
-        if (hungerState == PrototypeHungerState.Starving) Tag(PrototypeUITheme.Skull, "Starving", PrototypeUITheme.Danger);
-        else if (hungerState == PrototypeHungerState.Hungry) Tag(PrototypeUITheme.Bread, "Hungry", PrototypeUITheme.Warning);
+        if (hungerState == PrototypeHungerState.Starving) Tag(PrototypeBuffIcons.Get(PrototypeBuffIcons.Kind.Famished), "Famished", PrototypeUITheme.Danger);
+        else if (hungerState == PrototypeHungerState.Hungry) Tag(PrototypeBuffIcons.Get(PrototypeBuffIcons.Kind.Hungry), "Hungry", PrototypeUITheme.Warning);
         foreach (var type in activeBuffs)
         {
             var remaining = statuses.Remaining(type);
-            var debuff = type != PrototypeStatusEffectType.Invisible && type != PrototypeStatusEffectType.Barkskin;
+            var debuff = !PrototypeBuffIcons.IsBuff(PrototypeBuffIcons.Of(type));
             var label = type == PrototypeStatusEffectType.Bleeding ? $"{BuffName(type)} {remaining:0}" : $"{BuffName(type)} {Mathf.CeilToInt(remaining)}s";
             Tag(BuffIcon(type), label, debuff ? PrototypeUITheme.Danger : new Color(0.55f, 0.85f, 1f));
         }
@@ -373,21 +384,11 @@ public sealed class PrototypeGameUI : MonoBehaviour
         PrototypeStatusEffectType.Burning => "Burning",
         PrototypeStatusEffectType.Barkskin => "Barkskin",
         PrototypeStatusEffectType.Crippled => "Crippled",
+        PrototypeStatusEffectType.Healing => "Healing",
         _ => type.ToString()
     };
 
-    private static Texture2D BuffIcon(PrototypeStatusEffectType type) => type switch
-    {
-        PrototypeStatusEffectType.Burning => PrototypeUITheme.Icon(3, 22),
-        PrototypeStatusEffectType.Bleeding => PrototypeUITheme.BrokenHeart,
-        PrototypeStatusEffectType.Poisoned or PrototypeStatusEffectType.Toxic or PrototypeStatusEffectType.Oozed => PrototypeUITheme.Icon(3, 19),
-        PrototypeStatusEffectType.Paralyzed => PrototypeUITheme.Icon(3, 24),
-        PrototypeStatusEffectType.Slowed or PrototypeStatusEffectType.Crippled => PrototypeUITheme.Icon(3, 59),
-        PrototypeStatusEffectType.Invisible => PrototypeUITheme.Icon(3, 36),
-        PrototypeStatusEffectType.Barkskin => PrototypeUITheme.Icon(3, 44),
-        PrototypeStatusEffectType.Gripped => PrototypeUITheme.Icon(3, 31),
-        _ => PrototypeUITheme.Exclamation
-    };
+    private static Texture2D BuffIcon(PrototypeStatusEffectType type) => PrototypeBuffIcons.Get(PrototypeBuffIcons.Of(type));
 
     private static void DrawPrompt(string prompt)
     {
@@ -447,14 +448,16 @@ public sealed class PrototypeGameUI : MonoBehaviour
     {
         PrototypeUITheme.Fill(new Rect(0f, 0f, PrototypeUITheme.Width, PrototypeUITheme.Height), new Color(0f, 0f, 0f, 0.55f));
         const float width = 340f;
-        const float height = 270f;
+        const float height = 332f;
         var x = (PrototypeUITheme.Width - width) * 0.5f;
         var y = (PrototypeUITheme.Height - height) * 0.5f;
         PrototypeUITheme.DrawPanel(new Rect(x, y, width, height));
         PrototypeUITheme.DrawIcon(new Rect(x + width * 0.5f - 24f, y + 22f, 48f, 48f), PrototypeUITheme.Pause);
         PrototypeUITheme.Label(new Rect(x, y + 74f, width, 36f), "Paused", 26, PrototypeUITheme.Gold, TextAnchor.MiddleCenter, true);
         if (PrototypeUITheme.Button(new Rect(x + 40f, y + 124f, width - 80f, 48f), "Continue")) ResumeGame();
-        if (PrototypeUITheme.Button(new Rect(x + 40f, y + 186f, width - 80f, 48f), "Quit to Main Menu"))
+        if (PrototypeUITheme.Button(new Rect(x + 40f, y + 186f, width - 80f, 48f), PrototypeSettings.ScreenShake ? "Screen Shake: On" : "Screen Shake: Off"))
+            PrototypeSettings.SetScreenShake(!PrototypeSettings.ScreenShake);
+        if (PrototypeUITheme.Button(new Rect(x + 40f, y + 248f, width - 80f, 48f), "Quit to Main Menu"))
         {
             // Quitting keeps the run as a game in progress (a finished run is deleted instead).
             if (run != null) run.SaveRun();
@@ -520,8 +523,12 @@ public sealed class PrototypeGameUI : MonoBehaviour
         ApplyPause();
     }
 
+    /// <summary>The frame the game last resumed on; keys pressed to close a menu (like J for Throw) must not also act in play.</summary>
+    public static int ResumedFrame { get; private set; } = -1;
+
     private static void ApplyPause()
     {
+        if (!IsGamePaused && Time.timeScale == 0f) ResumedFrame = Time.frameCount;
         Time.timeScale = IsGamePaused ? 0f : 1f;
     }
 
@@ -812,6 +819,7 @@ public sealed class PrototypeGameUI : MonoBehaviour
 
     private void OnDestroy()
     {
+        minimap.Release();
         IsInventoryOpen = false;
         IsPauseMenuOpen = false;
         IsTalentsOpen = false;

@@ -2,7 +2,8 @@ using UnityEngine;
 
 /// <summary>
 /// Presentation only: a soft column of light with rising motes over a staircase. It is unlit and
-/// rises well above the walls, so the stairs can be spotted from other rooms and through the fog.
+/// rises well above the walls, so once the stairs have been seen they can be spotted from other
+/// rooms. Hidden while the stairs' cell is still unexplored (pitch-black fog of war).
 /// Pulses with unscaled time, like PrototypeGlowPulse.
 /// </summary>
 public sealed class PrototypeStairsBeacon : MonoBehaviour
@@ -14,6 +15,9 @@ public sealed class PrototypeStairsBeacon : MonoBehaviour
 
     private Material beam;
     private Color color;
+    private Renderer[] renderers;
+    private PrototypeFogOfWar fog;
+    private bool shown = true;
 
     public static PrototypeStairsBeacon Add(Transform parent, Vector3 localCenter, Color color, float strength)
     {
@@ -63,7 +67,10 @@ public sealed class PrototypeStairsBeacon : MonoBehaviour
         shape.rotation = new Vector3(-90f, 0f, 0f);
         var velocity = motes.velocityOverLifetime;
         velocity.enabled = true;
+        // All velocity curves must share one mode (two constants).
+        velocity.x = new ParticleSystem.MinMaxCurve(0f, 0f);
         velocity.y = new ParticleSystem.MinMaxCurve(1.5f, 3f);
+        velocity.z = new ParticleSystem.MinMaxCurve(0f, 0f);
         var fade = motes.colorOverLifetime;
         fade.enabled = true;
         fade.color = new Gradient
@@ -77,6 +84,15 @@ public sealed class PrototypeStairsBeacon : MonoBehaviour
 
     private void Update()
     {
+        // The floor's fog is added after the stairs; look it up until found (a few frames at most).
+        if (fog == null) fog = GetComponentInParent<PrototypeFogOfWar>();
+        var known = fog == null || fog.IsCellKnown(PrototypeLevelGenerator.WorldToGrid(transform.position));
+        if (known != shown)
+        {
+            shown = known;
+            renderers ??= GetComponentsInChildren<Renderer>(true);
+            foreach (var renderer in renderers) renderer.enabled = known;
+        }
         var wave = 1f - pulseDepth * 0.5f * (1f + Mathf.Sin(Time.unscaledTime * pulseSpeed));
         if (beam != null) beam.SetColor("_BaseColor", new Color(color.r, color.g, color.b, color.a * wave));
     }

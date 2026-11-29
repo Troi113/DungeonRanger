@@ -12,6 +12,7 @@ public sealed class PrototypeChest : PrototypeInteractable
     private PrototypeEquipmentSlot rewardSlot;
     private Color rewardColor;
     private Renderer chestRenderer;
+    private PrototypeChestModel model;
     private bool opened;
 
     public bool IsOpened => opened;
@@ -20,8 +21,8 @@ public sealed class PrototypeChest : PrototypeInteractable
     public void RestoreOpened()
     {
         opened = true;
-        PrototypeGameLog.Add($"You unlock the chest with a key. Inside: {rewardName}.");
-        if (chestRenderer != null) chestRenderer.material.color = new Color(0.22f, 0.5f, 0.2f);
+        if (model != null) model.Open(true);
+        else if (chestRenderer != null) chestRenderer.material.color = new Color(0.22f, 0.5f, 0.2f);
     }
 
     public override string InteractionPrompt => opened
@@ -45,6 +46,7 @@ public sealed class PrototypeChest : PrototypeInteractable
         rewardName = containedItemName;
         rewardSlot = containedItemSlot;
         rewardColor = containedItemColor;
+        model = PrototypeChestModel.Build(transform, renderer);
     }
 
     public override void Interact(PrototypePlayerMovement player)
@@ -61,7 +63,9 @@ public sealed class PrototypeChest : PrototypeInteractable
         }
 
         opened = true;
-        if (chestRenderer != null)
+        PrototypeGameLog.Add($"You unlock the chest with a key. Inside: {rewardName}.");
+        if (model != null) model.Open(false);
+        else if (chestRenderer != null)
         {
             chestRenderer.material.color = new Color(0.22f, 0.5f, 0.2f);
         }

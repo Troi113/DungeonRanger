@@ -183,6 +183,9 @@ public static class PrototypeUITheme
 
     public static void DrawPanel(Rect rect) => DrawNineSlice(rect, Icon(2, 58), PanelBounds, 7, Color.white);
 
+    /// <summary>A see-through panel (e.g. the minimap), `alpha` 0..1.</summary>
+    public static void DrawPanel(Rect rect, float alpha) => DrawNineSlice(rect, Icon(2, 58), PanelBounds, 7, new Color(1f, 1f, 1f, alpha));
+
     public static void DrawSlot(Rect rect, bool equipment, bool selected)
     {
         var tint = selected ? HighlightTint : Color.white;

@@ -116,6 +116,7 @@ public sealed class PrototypeEnemy : MonoBehaviour
         maxHealth = health;
         ApplySleepVisual();
         gameObject.AddComponent<PrototypeEnemyHealthBar>();
+        gameObject.AddComponent<PrototypeHealthNumbers>();
     }
 
     public void Initialize(

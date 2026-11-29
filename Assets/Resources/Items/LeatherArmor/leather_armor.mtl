@@ -1,0 +1,9 @@
+newmtl leather
+  Kd 0.480 0.300 0.160
+
+newmtl leather_dark
+  Kd 0.300 0.180 0.090
+
+newmtl buckle
+  Kd 0.850 0.680 0.250
+

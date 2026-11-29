@@ -13,13 +13,14 @@ public enum PrototypeStatusEffectType
     Invisible,
     Burning,
     Barkskin,
-    Crippled
+    Crippled,
+    Healing
 }
 
 /// <summary>
 /// The ranger's buffs and debuffs, after Pixel Dungeon's Buff classes. Each acts once per
 /// turn (1 second here):
-///   Burning   (8 turns)  1-2 damage per turn (toned down from PD's 1-4); each turn a small
+///   Burning   (8 turns)  ends the moment you step into water; 1-2 damage per turn (toned down from PD's 1-4); each turn a small
 ///                        chance (half the equip-curse chance) to burn up a random unequipped
 ///                        scroll; can go out early (more likely at low health); water puts it out.
 ///   Bleeding  (level)    each turn the level becomes random(level/2 .. level-1) and deals that
@@ -30,6 +31,8 @@ public enum PrototypeStatusEffectType
 ///   Slowed    (10)       moving and attacking at half speed.
 ///   Paralyzed (10)       cannot move or act.  Gripped: cannot move.
 ///   Invisible (15)       enemies cannot see you.  Barkskin: extra armor (talent).
+///   Healing   (turns)    Potion of Healing: restores its health a share per turn; the first
+///                        turn comes a moment after play resumes (turns use game time).
 /// Hunger's Hungry / Starving debuffs live in PrototypeHunger and show alongside these.
 /// </summary>
 [RequireComponent(typeof(PrototypePlayerStats))]
@@ -52,7 +55,7 @@ public sealed class PrototypeStatusEffects : MonoBehaviour
     {
         public float Expires;   // for timed (flavour) buffs
         public float Left;      // Burning / Poisoned turns left
-        public int Level;       // Bleeding level
+        public int Level;       // Bleeding level / Healing health still to restore
     }
 
     private readonly Dictionary<PrototypeStatusEffectType, Effect> effects = new();
@@ -106,6 +109,7 @@ public sealed class PrototypeStatusEffects : MonoBehaviour
             PrototypeStatusEffectType.Invisible => "You turn invisible.",
             PrototypeStatusEffectType.Barkskin => "Your skin hardens like bark.",
             PrototypeStatusEffectType.Crippled => "You are crippled.",
+            PrototypeStatusEffectType.Healing => "A healing warmth spreads through you.",
             _ => $"You are affected by {type}."
         });
     }
@@ -113,8 +117,21 @@ public sealed class PrototypeStatusEffects : MonoBehaviour
     /// <summary>Burning.reignite: sets the burn back to its full 8 turns.</summary>
     public void Ignite()
     {
+        // Nothing catches fire while standing in water.
+        if (PrototypeSewerWater.IsWater(transform.position)) return;
         LogGained(PrototypeStatusEffectType.Burning);
         Get(PrototypeStatusEffectType.Burning).Left = BurningDuration;
+        StartTurns();
+    }
+
+    /// <summary>Heals `amount` health spread evenly over `turns` turns (Potion of Healing).</summary>
+    public void Regenerate(int amount, int turns)
+    {
+        if (amount <= 0) return;
+        LogGained(PrototypeStatusEffectType.Healing);
+        var effect = Get(PrototypeStatusEffectType.Healing);
+        effect.Level = Mathf.Max(effect.Level, amount);
+        effect.Left = Mathf.Max(effect.Left, Mathf.Max(1, turns));
         StartTurns();
     }
 
@@ -149,6 +166,7 @@ public sealed class PrototypeStatusEffects : MonoBehaviour
         {
             PrototypeStatusEffectType.Burning or PrototypeStatusEffectType.Poisoned => effect.Left > 0f,
             PrototypeStatusEffectType.Bleeding => effect.Level > 0,
+            PrototypeStatusEffectType.Healing => effect.Level > 0 && effect.Left > 0f,
             _ => Time.time < effect.Expires
         };
     }
@@ -159,7 +177,7 @@ public sealed class PrototypeStatusEffects : MonoBehaviour
         if (!effects.TryGetValue(type, out var effect)) return 0f;
         return type switch
         {
-            PrototypeStatusEffectType.Burning or PrototypeStatusEffectType.Poisoned => effect.Left,
+            PrototypeStatusEffectType.Burning or PrototypeStatusEffectType.Poisoned or PrototypeStatusEffectType.Healing => effect.Left,
             PrototypeStatusEffectType.Bleeding => effect.Level,
             _ => Mathf.Max(0f, effect.Expires - Time.time)
         };
@@ -187,7 +205,14 @@ public sealed class PrototypeStatusEffects : MonoBehaviour
 
     private void Update()
     {
-        if (stats.IsDead || Time.time < nextTurn) return;
+        if (stats.IsDead) return;
+        // Stepping into water puts the fire out at once (Pixel Dungeon: Burning ends in water).
+        if (Has(PrototypeStatusEffectType.Burning) && PrototypeSewerWater.IsWater(transform.position))
+        {
+            Get(PrototypeStatusEffectType.Burning).Left = 0f;
+            PrototypeGameLog.Add("The water puts out the flames.");
+        }
+        if (Time.time < nextTurn) return;
         nextTurn = Time.time + turnSeconds;
 
         scratch.Clear();
@@ -200,6 +225,7 @@ public sealed class PrototypeStatusEffects : MonoBehaviour
                 case PrototypeStatusEffectType.Burning: ActBurning(effect); break;
                 case PrototypeStatusEffectType.Bleeding: ActBleeding(effect); break;
                 case PrototypeStatusEffectType.Poisoned: ActPoison(effect); break;
+                case PrototypeStatusEffectType.Healing: ActHealing(effect); break;
                 case PrototypeStatusEffectType.Toxic:
                 case PrototypeStatusEffectType.Oozed:
                     if (!Has(type)) break;
@@ -234,6 +260,21 @@ public sealed class PrototypeStatusEffects : MonoBehaviour
             PrototypeGameLog.Add("You are bleeding.");
             stats.TakeDamage(effect.Level);
         }
+    }
+
+    private void ActHealing(Effect effect)
+    {
+        if (effect.Left <= 0f || effect.Level <= 0) return;
+        var amount = Mathf.CeilToInt(effect.Level / effect.Left);
+        stats.Heal(amount);
+        effect.Level -= amount;
+        effect.Left -= 1f;
+        if (effect.Level <= 0 || effect.Left <= 0f || stats.CurrentHealth >= stats.MaxHealth)
+        {
+            effect.Level = 0;
+            PrototypeGameLog.Add("The healing potion's warmth fades.");
+        }
+        else PrototypeGameLog.Add($"The potion heals you for {amount}.");
     }
 
     private void ActPoison(Effect effect)

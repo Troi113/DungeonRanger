@@ -1,0 +1,12 @@
+newmtl parchment
+  Kd 0.900 0.820 0.620
+
+newmtl wood
+  Kd 0.400 0.240 0.120
+
+newmtl ribbon
+  Kd 0.700 0.120 0.100
+
+newmtl seal
+  Kd 0.850 0.650 0.200
+

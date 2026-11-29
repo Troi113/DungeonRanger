@@ -40,7 +40,7 @@ public sealed class PrototypeCombat : MonoBehaviour
             return;
         }
 
-        if (PrototypeGameUI.IsGamePaused)
+        if (PrototypeGameUI.IsGamePaused || Time.frameCount == PrototypeGameUI.ResumedFrame)
         {
             consecutiveCheatKeys = 0;
             return;
