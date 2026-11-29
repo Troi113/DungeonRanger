@@ -87,6 +87,9 @@ public sealed class PrototypeScrolls : MonoBehaviour
             var potionName = PrototypePotions.Current.NameOf(item.ItemId);
             return item.Quantity > 1 ? $"{potionName} x{item.Quantity}" : potionName;
         }
+        if (PrototypeWands.IsWand(item.ItemId)) return PrototypeWands.DisplayName(item);
+        if (PrototypeRings.IsRing(item.ItemId)) return PrototypeRings.DisplayName(item);
+        if (item.ItemId == "ranger_bow") return item.UpgradeLevel > 0 ? $"Spirit Bow +{item.UpgradeLevel}" : "Spirit Bow";
         PrototypeItemCatalog.Describe(item.ItemId, out var label, out _);
         if (item.UpgradeLevel > 0) label += $" +{item.UpgradeLevel}";
         if (item.EquipmentSlot != PrototypeEquipmentSlot.None)

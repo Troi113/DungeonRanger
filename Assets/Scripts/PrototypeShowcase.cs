@@ -8,6 +8,8 @@ using UnityEngine;
 ///   3 Items: every item with its in-game model (weapons, armor, scrolls, potions, food, key),
 ///     plus the locked chest and the Amulet of Glory.
 ///   4 Traps: every trap type, armed, plus an inactive (spent) trap.
+///   5 Wands: the four wands, standing upright, each with its own look.
+///   6 Rings: the five rings, each with its own look.
 /// Rooms use the game's own floor and wall dressing and models. Everything is rebuilt whenever
 /// the scene opens or scripts recompile, and is never saved into the scene (HideFlags.DontSave),
 /// so the scene file only holds this component. Nothing is built in Play mode.
@@ -19,6 +21,8 @@ public sealed class PrototypeShowcase : MonoBehaviour
     private static readonly RectInt CharactersRoom = new(4, 10, 6, 5);
     private static readonly RectInt ItemsRoom = new(12, 10, 7, 4);
     private static readonly RectInt TrapsRoom = new(21, 10, 7, 7);
+    private static readonly RectInt WandsRoom = new(30, 10, 5, 3);
+    private static readonly RectInt RingsRoom = new(37, 10, 5, 3);
     private static readonly Quaternion LabelTilt = Quaternion.Euler(50f, 0f, 0f);
 
     /// <summary>World point in the middle of the three rooms (used to aim the scene camera).</summary>
@@ -27,7 +31,7 @@ public sealed class PrototypeShowcase : MonoBehaviour
         get
         {
             var min = PrototypeLevelGenerator.GridToWorld(new Vector2Int(CharactersRoom.xMin, CharactersRoom.yMin), 0f);
-            var max = PrototypeLevelGenerator.GridToWorld(new Vector2Int(TrapsRoom.xMax - 1, TrapsRoom.yMax - 1), 0f);
+            var max = PrototypeLevelGenerator.GridToWorld(new Vector2Int(RingsRoom.xMax - 1, TrapsRoom.yMax - 1), 0f);
             return (min + max) * 0.5f;
         }
     }
@@ -76,6 +80,8 @@ public sealed class PrototypeShowcase : MonoBehaviour
         BuildCharacters(Room(CharactersRoom, "2 Room - Characters", 101));
         BuildItems(Room(ItemsRoom, "3 Room - Items", 202));
         BuildTraps(Room(TrapsRoom, "4 Room - Traps", 303));
+        BuildWands(Room(WandsRoom, "5 Room - Wands", 404));
+        BuildRings(Room(RingsRoom, "6 Room - Rings", 505));
 
         foreach (var child in GetComponentsInChildren<Transform>(true))
             if (child != transform) child.gameObject.hideFlags = HideFlags.DontSave;
@@ -167,7 +173,7 @@ public sealed class PrototypeShowcase : MonoBehaviour
         {
             PrototypePotions.Healing, PrototypePotions.Strength, PrototypePotions.Experience,
             PrototypePotions.Invisibility, PrototypePotions.LiquidFlame,
-            "food", PrototypeItemCatalog.Berry, "key"
+            "food", PrototypeItemCatalog.Berry, PrototypeKeys.RegularId, PrototypeKeys.SilverId, PrototypeKeys.GoldId
         });
 
         var index = 0;
@@ -196,6 +202,14 @@ public sealed class PrototypeShowcase : MonoBehaviour
         chest.rotation = Quaternion.LookRotation(Vector3.back);
         PrototypeChestModel.Build(chest, null);
         Label(room, "Locked Chest", chest.position + new Vector3(0f, 2.6f, -0.6f), 0.28f, Color.white);
+        index++;
+
+        var gold = new GameObject("Gold Chest").transform;
+        gold.SetParent(room, false);
+        gold.position = Cell(ItemsRoom, index % ItemsRoom.width, ItemsRoom.height - 1 - index / ItemsRoom.width, 0f);
+        gold.rotation = Quaternion.LookRotation(Vector3.back);
+        PrototypeChestModel.Build(gold, null, new Color(1f, 0.78f, 0.3f));
+        Label(room, "Gold Chest", gold.position + new Vector3(0f, 2.6f, -0.6f), 0.28f, new Color(1f, 0.85f, 0.4f));
         index++;
 
         var amuletPoint = Cell(ItemsRoom, index % ItemsRoom.width, ItemsRoom.height - 1 - index / ItemsRoom.width, 0f);
@@ -227,6 +241,52 @@ public sealed class PrototypeShowcase : MonoBehaviour
             visual.SetParent(trap, false);
             PrototypeTrapModel.Build(visual, material, PrototypeLevelGenerator.TrapWidth * 0.9f / 2.1f);
             Label(room, name, point + new Vector3(0f, 1.2f, -2.4f), 0.32f, spent ? new Color(0.7f, 0.7f, 0.7f) : Color.Lerp(color, Color.white, 0.5f));
+        }
+    }
+
+    /// <summary>The four wands standing upright in a row on small stone plinths, named.</summary>
+    private void BuildWands(Transform room)
+    {
+        var stone = PrototypeDungeonDressing.StoneMaterial;
+        for (var i = 0; i < PrototypeWands.Count; i++)
+        {
+            var id = PrototypeWands.GetId(i);
+            var point = Cell(WandsRoom, i + (i >= 2 ? 1 : 0), 1, 0f);
+            var display = new GameObject(PrototypeWands.NameOf(id)).transform;
+            display.SetParent(room, false);
+            display.position = point;
+            var plinth = Cube("Plinth", display, point + Vector3.up * 0.3f, new Vector3(1.2f, 0.6f, 1.2f), stone);
+            RemoveObject(plinth.GetComponent<Collider>());
+            var holder = new GameObject("Wand").transform;
+            holder.SetParent(display, false);
+            holder.position = point + Vector3.up * 0.6f;
+            holder.rotation = Quaternion.Euler(0f, 30f, 0f);
+            PrototypeItemVisuals.Create(id, holder, 3.2f);
+            Label(room, PrototypeWands.NameOf(id), point + new Vector3(0f, 4.6f, -0.6f), 0.32f,
+                Color.Lerp(PrototypeWands.ColorOf(id), Color.white, 0.4f));
+        }
+    }
+
+    /// <summary>The five rings standing on small stone plinths, named.</summary>
+    private void BuildRings(Transform room)
+    {
+        var stone = PrototypeDungeonDressing.StoneMaterial;
+        for (var i = 0; i < PrototypeRings.Count; i++)
+        {
+            var id = PrototypeRings.GetId(i);
+            var point = Cell(RingsRoom, i, 1, 0f);
+            var display = new GameObject(PrototypeRings.NameOf(id)).transform;
+            display.SetParent(room, false);
+            display.position = point;
+            var plinth = Cube("Plinth", display, point + Vector3.up * 0.3f, new Vector3(1.2f, 0.6f, 1.2f), stone);
+            RemoveObject(plinth.GetComponent<Collider>());
+            var holder = new GameObject("Ring").transform;
+            holder.SetParent(display, false);
+            holder.position = point + Vector3.up * 0.6f;
+            holder.rotation = Quaternion.Euler(0f, 20f, 0f);
+            PrototypeItemVisuals.Create(id, holder, 1.8f);
+            Label(room, PrototypeRings.NameOf(id), point + new Vector3(0f, 3.2f, -0.6f), 0.3f,
+                Color.Lerp(PrototypeRings.ColorOf(id), Color.white, 0.45f));
         }
     }
 

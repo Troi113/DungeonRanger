@@ -309,6 +309,7 @@ public sealed class PrototypeGameUI : MonoBehaviour
 
         // Floor, score, time and key hints in the bottom left corner.
         var right = new Rect(16f, PrototypeUITheme.Height - 146f, 230f, 130f);
+        DrawKeyTally(new Rect(right.x, right.y - 58f, right.width, 50f));
         PrototypeUITheme.DrawPanel(right);
         if (run != null)
         {
@@ -327,6 +328,25 @@ public sealed class PrototypeGameUI : MonoBehaviour
         PrototypeUITheme.Label(new Rect(right.x + 48f, right.y + 86f, 70f, 28f), "I  Bag", 13, PrototypeUITheme.Muted);
         PrototypeUITheme.DrawIcon(new Rect(right.x + 120f, right.y + 88f, 24f, 24f), PrototypeUITheme.Pause);
         PrototypeUITheme.Label(new Rect(right.x + 148f, right.y + 86f, 70f, 28f), "Esc  Pause", 13, PrototypeUITheme.Muted);
+    }
+
+    /// <summary>This floor's keys (keys only work on the floor they were found on): grey, silver, gold, each with its count.</summary>
+    private static void DrawKeyTally(Rect panel)
+    {
+        PrototypeUITheme.DrawPanel(panel);
+        var slot = (panel.width - 24f) / 3f;
+        for (var i = 0; i < 3; i++)
+        {
+            var type = (PrototypeKeyType)i;
+            var count = PrototypeKeys.Count(type);
+            var x = panel.x + 12f + i * slot;
+            var tint = GUI.color;
+            if (count == 0) GUI.color = new Color(1f, 1f, 1f, 0.35f);
+            PrototypeUITheme.DrawIcon(new Rect(x + 6f, panel.y + 9f, 32f, 32f), PrototypeUITheme.ItemIcon(PrototypeKeys.IdOf(type)));
+            GUI.color = tint;
+            PrototypeUITheme.Label(new Rect(x + 42f, panel.y + 9f, slot - 44f, 32f), $"x{count}", 15,
+                count > 0 ? PrototypeUITheme.Gold : PrototypeUITheme.Muted, TextAnchor.MiddleLeft, true);
+        }
     }
 
     private readonly System.Collections.Generic.List<PrototypeStatusEffectType> activeBuffs = new();
@@ -603,7 +623,7 @@ public sealed class PrototypeGameUI : MonoBehaviour
         return false;
     }
 
-    private enum ItemAction { Unequip, Consume, Drink, Eat, Read, Equip, EquipRingA, EquipRingB, Drop, Throw }
+    private enum ItemAction { Unequip, Consume, Drink, Eat, Read, Equip, EquipRingA, EquipRingB, Ready, Drop, Throw }
 
     private readonly System.Collections.Generic.List<ItemAction> actionBuffer = new();
 
@@ -616,6 +636,7 @@ public sealed class PrototypeGameUI : MonoBehaviour
         else if (PrototypePotions.IsPotion(item.ItemId)) actionBuffer.Add(ItemAction.Drink);
         else if (item.ItemId == "food" || item.ItemId == PrototypeItemCatalog.Berry) actionBuffer.Add(ItemAction.Eat);
         else if (PrototypeScrolls.IsScroll(item.ItemId)) actionBuffer.Add(ItemAction.Read);
+        else if (PrototypeWands.IsWand(item.ItemId)) actionBuffer.Add(ItemAction.Ready);
         else if (item.EquipmentSlot == PrototypeEquipmentSlot.ArtifactOrRingA || item.EquipmentSlot == PrototypeEquipmentSlot.ArtifactOrRingB)
         {
             actionBuffer.Add(ItemAction.EquipRingA);
@@ -643,6 +664,7 @@ public sealed class PrototypeGameUI : MonoBehaviour
         ItemAction.Equip => "Equip",
         ItemAction.EquipRingA => "Equip: Artifact/Ring 1",
         ItemAction.EquipRingB => "Equip: Artifact/Ring 2",
+        ItemAction.Ready => "Ready for L",
         ItemAction.Drop => "Drop",
         ItemAction.Throw => "Throw",
         _ => action.ToString()
@@ -696,6 +718,11 @@ public sealed class PrototypeGameUI : MonoBehaviour
                 }
                 stats.GetComponent<PrototypeTalents>()?.OnConsumed();
                 break;
+            case ItemAction.Ready:
+                stats.GetComponent<PrototypeWandUser>()?.Ready(item);
+                inventoryMessage = $"{PrototypeWands.NameOf(item.ItemId)} is ready. Press L to zap.";
+                itemActionsOpen = false;
+                return;
             case ItemAction.Read:
                 if (scrolls == null) return;
                 var read = scrolls.Read(inventoryCursor, out var selectTarget, out var readMessage);
@@ -775,13 +802,28 @@ public sealed class PrototypeGameUI : MonoBehaviour
         PrototypeUITheme.Label(new Rect(x + 78f, y + 22f, width - 102f, 44f), DisplayName(item), 18, PrototypeUITheme.Gold, TextAnchor.MiddleLeft, true, true);
 
         string info = null;
-        if (item.ItemId == "ranger_bow") info = "Always available with J in gameplay.";
+        if (item.ItemId == PrototypeSpiritBow.ItemId)
+            info = item.UpgradeLevel >= PrototypeSpiritBow.MaxLevel
+                ? $"Always available with J. Arrow damage +{item.UpgradeLevel}. Fully grown."
+                : $"Always available with J. Grows with every enemy hit: {item.Hits}/{PrototypeSpiritBow.ExperienceToLevel(item.UpgradeLevel)} to +{item.UpgradeLevel + 1}." +
+                  (item.UpgradeLevel > 0 ? $" Arrow damage +{item.UpgradeLevel}." : "");
+        else if (PrototypeRings.IsRing(item.ItemId))
+            info = PrototypeRings.Description(item.ItemId) + (item.IsIdentified
+                ? (item.IsCursed ? " This ring is cursed." : "")
+                : $" Its power is unknown until worn for a while ({item.Hits}/{PrototypeRings.SecondsToKnow:0}s).");
         else if (scrolls != null && PrototypeScrolls.IsScroll(item.ItemId)) info = scrolls.Description(item.ItemId);
         else if (PrototypePotions.IsPotion(item.ItemId) && PrototypePotions.Current != null) info = PrototypePotions.Current.Description(item.ItemId);
         else if (PrototypeMeleeWeapons.TryGet(item.ItemId, out var weapon))
             info = $"Damage {weapon.Damage + item.UpgradeLevel}    Reach {weapon.Range:0} tile{(weapon.Range > 1f ? "s" : "")}    Delay {weapon.Cooldown:0.00}s";
         else if (PrototypeArmors.TryGet(item.ItemId, out _))
             info = $"Absorbs 0-{PrototypeArmors.MaxAbsorb(item)} damage per enemy hit";
+        else if (PrototypeWands.IsWand(item.ItemId))
+        {
+            var wandUser = stats.GetComponent<PrototypeWandUser>();
+            var isReady = wandUser != null && wandUser.Readied == item;
+            info = $"{PrototypeWands.Description(item.ItemId)}\nCharges {item.Charges}/{PrototypeWands.MaxCharges(item)} (one back every {PrototypeWands.RechargeSeconds:0}s)" +
+                   (isReady ? "  -  Ready on L" : "");
+        }
         var required = PrototypeStrength.Required(item);
         if (required > 0)
         {

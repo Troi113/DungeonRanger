@@ -35,6 +35,27 @@ public static class PrototypeItemCatalog
             return;
         }
 
+        if (PrototypeRings.IsRing(itemId))
+        {
+            name = PrototypeRings.NameOf(itemId);
+            color = PrototypeRings.ColorOf(itemId);
+            return;
+        }
+
+        if (itemId == "ranger_bow")
+        {
+            name = "Spirit Bow";
+            color = new Color(0.55f, 0.8f, 1f);
+            return;
+        }
+
+        if (PrototypeWands.IsWand(itemId))
+        {
+            name = PrototypeWands.NameOf(itemId);
+            color = PrototypeWands.ColorOf(itemId);
+            return;
+        }
+
         switch (itemId)
         {
             case Berry:
@@ -45,9 +66,17 @@ public static class PrototypeItemCatalog
                 name = "Food Ration";
                 color = new Color(0.72f, 0.48f, 0.2f);
                 return;
-            case "key":
+            case PrototypeKeys.RegularId:
                 name = "Key";
-                color = new Color(1f, 0.82f, 0.1f);
+                color = KeyColor(PrototypeKeyType.Regular);
+                return;
+            case PrototypeKeys.SilverId:
+                name = "Silver Key";
+                color = KeyColor(PrototypeKeyType.Silver);
+                return;
+            case PrototypeKeys.GoldId:
+                name = "Gold Key";
+                color = KeyColor(PrototypeKeyType.Gold);
                 return;
             default:
                 name = string.IsNullOrEmpty(itemId) ? "Item" : itemId.Replace('_', ' ');
@@ -55,6 +84,14 @@ public static class PrototypeItemCatalog
                 return;
         }
     }
+
+    /// <summary>Grey iron for chest keys, bright silver for treasure room keys, gold for gold chest keys.</summary>
+    public static Color KeyColor(PrototypeKeyType type) => type switch
+    {
+        PrototypeKeyType.Silver => new Color(0.86f, 0.89f, 0.95f),
+        PrototypeKeyType.Gold => new Color(1f, 0.8f, 0.15f),
+        _ => new Color(0.42f, 0.43f, 0.46f)
+    };
 
     /// <summary>Small food from the Nature's Bounty talent: heals 2 and eases hunger.</summary>
     public const string Berry = "berry";

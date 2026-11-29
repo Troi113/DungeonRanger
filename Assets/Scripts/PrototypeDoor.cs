@@ -8,6 +8,8 @@ using UnityEngine;
 /// Hidden doors look like a sewer wall until found: searching (or noticing while walking past)
 /// reveals them with the dust-and-sparkle reveal effect. Until then they never open, enemies do
 /// not path through them, and thrown items and arrows treat them as wall.
+/// Locked doors (treasure rooms) show a silver padlock and stay shut until the ranger unlocks
+/// them with a silver key (Space, PrototypeDoorLock); enemies cannot pass them either.
 /// Each door has a deterministic alert roll and only alerts enemies in the
 /// room that owns that doorway.
 /// Doors are wooden (PrototypeDoorModel) and burn: fire on either side of the doorway, or a
@@ -38,12 +40,17 @@ public sealed class PrototypeDoor : MonoBehaviour
     private PrototypeDoorFire fire;
     // Hidden doors on the active floor (floors that are switched off unregister theirs).
     private static readonly List<PrototypeDoor> ActiveHidden = new();
-    private static readonly HashSet<long> HiddenEdges = new();
+    // Edges enemies cannot pass: hidden doors not yet found and locked doors.
+    private static readonly HashSet<long> ClosedEdges = new();
+    private GameObject padlocks;
     private Transform secretWall;
     private float burnStart;
 
     public bool IsBurning { get; private set; }
     public bool IsHidden { get; private set; }
+    public bool IsLocked { get; private set; }
+    /// <summary>True for a door that was generated locked (unlocked or not).</summary>
+    public bool WasLocked { get; private set; }
     /// <summary>True for a door that was generated hidden (found or not).</summary>
     public bool WasHidden { get; private set; }
     public bool IsBurnt { get; private set; }
@@ -80,8 +87,58 @@ public sealed class PrototypeDoor : MonoBehaviour
         }
     }
 
-    /// <summary>True when the edge between two neighbouring cells is a door not yet found (enemies cannot pass).</summary>
-    public static bool IsHiddenEdge(Vector2Int a, Vector2Int b) => HiddenEdges.Count > 0 && HiddenEdges.Contains(PrototypeLevelGenerator.EdgeKey(a, b));
+    /// <summary>True when the edge between two neighbouring cells is a hidden door not yet found or a locked door (enemies cannot pass).</summary>
+    public static bool IsClosedEdge(Vector2Int a, Vector2Int b) => ClosedEdges.Count > 0 && ClosedEdges.Contains(PrototypeLevelGenerator.EdgeKey(a, b));
+
+    /// <summary>Locks the door (treasure rooms): a silver padlock on each side, and only a silver key opens it.</summary>
+    public void Lock()
+    {
+        if (!initialized || IsLocked || IsBurnt) return;
+        IsLocked = WasLocked = true;
+        padlocks = new GameObject("Padlocks");
+        padlocks.transform.SetParent(transform, false);
+        var silver = PrototypeBootstrap.CreateMaterial("Padlock Silver", PrototypeItemCatalog.KeyColor(PrototypeKeyType.Silver));
+        silver.SetFloat("_Metallic", 0.8f);
+        silver.SetFloat("_Smoothness", 0.7f);
+        var dark = PrototypeBootstrap.CreateMaterial("Padlock Keyhole", new Color(0.08f, 0.08f, 0.1f));
+        var normal = Direction.x != 0 ? Vector3.right : Vector3.forward;
+        foreach (var side in new[] { 1f, -1f })
+        {
+            var face = normal * side * 0.32f;
+            var body = Part(PrimitiveType.Cube, face + Vector3.up * 1.15f, new Vector3(0.5f, 0.45f, 0.5f), silver);
+            var shackle = Part(PrimitiveType.Cylinder, face + Vector3.up * 1.48f, new Vector3(0.36f, 0.05f, 0.36f), silver);
+            shackle.localRotation = Quaternion.LookRotation(normal) * Quaternion.Euler(90f, 0f, 0f);
+            Part(PrimitiveType.Cube, face * 1.45f + Vector3.up * 1.12f, new Vector3(0.1f, 0.18f, 0.1f), dark);
+            body.localRotation = Quaternion.LookRotation(normal);
+        }
+        gameObject.AddComponent<PrototypeDoorLock>().Initialize(this);
+        if (isActiveAndEnabled) Register();
+    }
+
+    /// <summary>Unlocked with a silver key (or restored from a save): the padlocks drop away and the door works normally.</summary>
+    public void Unlock(bool announce)
+    {
+        if (!IsLocked) return;
+        IsLocked = false;
+        Unregister();
+        if (padlocks != null) Destroy(padlocks);
+        padlocks = null;
+        if (TryGetComponent<PrototypeDoorLock>(out var doorLock)) Destroy(doorLock);
+        if (!announce) return;
+        PrototypeGameLog.Add("You unlock the door with a silver key.");
+        PrototypeGameFeel.Sparks(transform.position + Vector3.up * 1.2f, PrototypeItemCatalog.KeyColor(PrototypeKeyType.Silver), 14);
+    }
+
+    private Transform Part(PrimitiveType type, Vector3 localPosition, Vector3 scale, Material material)
+    {
+        var part = GameObject.CreatePrimitive(type);
+        part.transform.SetParent(padlocks.transform, false);
+        part.transform.localPosition = localPosition;
+        part.transform.localScale = scale;
+        part.GetComponent<Renderer>().sharedMaterial = material;
+        Destroy(part.GetComponent<Collider>());
+        return part.transform;
+    }
 
     /// <summary>
     /// Like PrototypeTrap.SearchAround: each hidden door with a side within `distance` cells
@@ -153,30 +210,33 @@ public sealed class PrototypeDoor : MonoBehaviour
 
     private void Register()
     {
-        if (!ActiveHidden.Contains(this)) ActiveHidden.Add(this);
-        HiddenEdges.Add(PrototypeLevelGenerator.EdgeKey(Cell, Cell + Direction));
+        if (IsHidden && !ActiveHidden.Contains(this)) ActiveHidden.Add(this);
+        ClosedEdges.Add(PrototypeLevelGenerator.EdgeKey(Cell, Cell + Direction));
     }
 
     private void Unregister()
     {
         ActiveHidden.Remove(this);
-        HiddenEdges.Remove(PrototypeLevelGenerator.EdgeKey(Cell, Cell + Direction));
+        // A door that is both hidden and locked stays closed until both are cleared.
+        if (!IsHidden && !IsLocked) ClosedEdges.Remove(PrototypeLevelGenerator.EdgeKey(Cell, Cell + Direction));
     }
 
     private void OnEnable()
     {
-        if (IsHidden) Register();
+        if (IsHidden || IsLocked) Register();
     }
 
     private void OnDisable()
     {
-        if (IsHidden) Unregister();
+        // Leaving the floor: drop this door from the active floor's sets entirely.
+        ActiveHidden.Remove(this);
+        ClosedEdges.Remove(PrototypeLevelGenerator.EdgeKey(Cell, Cell + Direction));
     }
 
     /// <summary>Sets the door on fire (fire blobs, a burning ranger). Nothing happens if it is already burning or gone.</summary>
     public void Ignite()
     {
-        if (!initialized || IsBurning || IsBurnt || IsHidden) return;
+        if (!initialized || IsBurning || IsBurnt || IsHidden || IsLocked) return;
         IsBurning = true;
         burnStart = Time.time;
         PrototypeGameLog.Add("A door catches fire!");
@@ -225,7 +285,7 @@ public sealed class PrototypeDoor : MonoBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
-        if (!initialized || IsBurnt || IsHidden) return;
+        if (!initialized || IsBurnt || IsHidden || IsLocked) return;
         var occupant = Occupant(other, out var isPlayer);
         if (occupant == null) return;
         occupants.Add(occupant);
@@ -257,7 +317,7 @@ public sealed class PrototypeDoor : MonoBehaviour
     /// <summary>Opens the door and keeps it open while an item lies in the doorway.</summary>
     public void OpenAndHold(GameObject blocker)
     {
-        if (IsHidden) return;
+        if (IsHidden || IsLocked) return;
         heldOpenBy = blocker;
         // An item opening the door never alerts the room.
         if (!IsOpen) Open(false);

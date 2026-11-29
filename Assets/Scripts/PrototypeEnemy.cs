@@ -45,6 +45,7 @@ public sealed class PrototypeEnemy : MonoBehaviour
     private float nextAttackTime;
     private PrototypeMobWalkMotion walkMotion;
     private bool noticedPlayer;
+    private PrototypeInventory playerInventory;
     private Vector2Int lastSeenPlayer;
     private float slowRemaining;
     private bool isBoss;
@@ -154,7 +155,10 @@ public sealed class PrototypeEnemy : MonoBehaviour
         if (Time.time < paralyzedUntil) return;
         if (charge != null && charge.IsActive) return;
 
-        var sightRangeWorld = sightRangeCells * PrototypeLevelGenerator.TileSize;
+        if (playerInventory == null) playerInventory = player.GetComponent<PrototypeInventory>();
+        // A Ring of Shadows shrinks how close the ranger must be to wake an enemy and how far an awake one sees.
+        var notice = PrototypeRings.NoticeMultiplier(playerInventory);
+        var sightRangeWorld = sightRangeCells * PrototypeLevelGenerator.TileSize * notice;
         var distanceToPlayer = player.transform.position - transform.position;
         if (playerStatuses == null) playerStatuses = player.GetComponent<PrototypeStatusEffects>();
         var invisible = playerStatuses != null && playerStatuses.Has(PrototypeStatusEffectType.Invisible);
@@ -163,7 +167,7 @@ public sealed class PrototypeEnemy : MonoBehaviour
         // a door the ranger opens into its room wake it elsewhere.
         if (!IsAwake)
         {
-            var wakeWorld = wakeDistanceCells * PrototypeLevelGenerator.TileSize;
+            var wakeWorld = wakeDistanceCells * PrototypeLevelGenerator.TileSize * notice;
             var planar = new Vector3(distanceToPlayer.x, 0f, distanceToPlayer.z);
             if (invisible || planar.sqrMagnitude > wakeWorld * wakeWorld || !HasClearSight(distanceToPlayer)) return;
             WakeUp();
@@ -373,15 +377,28 @@ public sealed class PrototypeEnemy : MonoBehaviour
         if (walkMotion != null) walkMotion.PlayBite();
         var stats = player.GetComponent<PrototypePlayerStats>();
         if (stats == null) return;
+        if (playerInventory == null) playerInventory = player.GetComponent<PrototypeInventory>();
+        if (PrototypeRings.RollEvasion(playerInventory, out var extra))
+        {
+            PrototypeGameLog.Add($"You dodge the {DisplayName}'s attack.");
+            PrototypeFloatingText.Say(player.transform.position + Vector3.up * 2.5f, "dodged", new Color(0.6f, 1f, 0.7f));
+            return;
+        }
         PrototypeGameLog.Add($"{DisplayName} attacks you.");
         int dealt;
         if (isBoss)
         {
             var before = stats.CurrentHealth;
-            stats.TakeDamage(bossContactDamage);
+            stats.TakeDamage(bossContactDamage + extra);
             dealt = before - stats.CurrentHealth;
         }
-        else dealt = stats.TakeAttackDamage(PrototypeMobs.RollDamage(minAttackDamage, maxAttackDamage));
+        else dealt = stats.TakeAttackDamage(PrototypeMobs.RollDamage(minAttackDamage, maxAttackDamage) + extra);
+        var thorns = PrototypeRings.ThornsDamage(playerInventory, dealt);
+        if (thorns > 0)
+        {
+            PrototypeGameLog.Add($"Thorns wound the {DisplayName} for {thorns}.");
+            TakeDamage(thorns);
+        }
         if (dealt <= 0) PrototypeGameLog.Add("Your armor absorbs the blow.");
         if (dealt > 0 && hasMobData && mob.HasOnHitEffect && UnityEngine.Random.value < mob.OnHitChance)
         {
@@ -480,7 +497,8 @@ public sealed class PrototypeEnemy : MonoBehaviour
                 var next = current + direction;
                 if (!walkableLookup.Contains(next) || cameFrom.ContainsKey(next) ||
                     blockedEdges.Contains(PrototypeLevelGenerator.EdgeKey(current, next)) ||
-                    PrototypeDoor.IsHiddenEdge(current, next))
+                    PrototypeDoor.IsClosedEdge(current, next) ||
+                    PrototypeSheep.IsOccupied(next))
                 {
                     continue;
                 }

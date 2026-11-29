@@ -106,8 +106,9 @@ public sealed class PrototypePlayerMovement : MonoBehaviour
         IsMoving = input.sqrMagnitude > 0.01f;
         // Cripple and Slow each halve movement (Pixel Dungeon buffs).
         var buffSpeed = statusEffects != null ? statusEffects.MoveSpeedMultiplier : 1f;
+        if (inventory == null) inventory = GetComponent<PrototypeInventory>();
         var movement = new Vector3(input.x, 0f, input.y) * moveSpeed * (slimed ? slimeSpeedMultiplier : 1f)
-                       * buffSpeed * ArmorSpeedMultiplier();
+                       * buffSpeed * ArmorSpeedMultiplier() * PrototypeRings.SpeedMultiplier(inventory);
 
         if (input.sqrMagnitude > 0.01f)
         {

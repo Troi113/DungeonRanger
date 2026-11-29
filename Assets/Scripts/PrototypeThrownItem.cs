@@ -136,7 +136,7 @@ public sealed class PrototypeThrownItem : MonoBehaviour
             return;
         }
         var hitDoor = hit.collider.GetComponentInParent<PrototypeDoor>();
-        if (hit.collider.name == "Door_Panel" && (hitDoor == null || !hitDoor.IsHidden))
+        if (hit.collider.name == "Door_Panel" && (hitDoor == null || (!hitDoor.IsHidden && !hitDoor.IsLocked)))
         {
             var door = hitDoor;
             var doorPosition = door != null ? door.transform.position : hit.point;

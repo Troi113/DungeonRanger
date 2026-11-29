@@ -26,7 +26,8 @@ public static class PrototypeKayKit
     public static Material TextureMaterial(string texturePath, Color tint)
     {
         var key = $"{texturePath}|{tint}";
-        if (Materials.TryGetValue(key, out var material)) return material;
+        // A cached object destroyed when Play mode ended is rebuilt (the editor keeps statics).
+        if (Materials.TryGetValue(key, out var material) && material != null) return material;
         var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
         material = new Material(shader) { name = $"KayKit {texturePath}", color = tint };
         var texture = Resources.Load<Texture2D>(texturePath);

@@ -125,6 +125,8 @@ public sealed class PrototypeBootstrap : MonoBehaviour
         player.AddComponent<PrototypeDamageShake>();
         player.AddComponent<PrototypePlayerInteraction>();
         player.AddComponent<PrototypeCombat>();
+        player.AddComponent<PrototypeWandUser>();
+        player.AddComponent<PrototypeRingWearer>();
         player.AddComponent<PrototypeScrolls>();
         player.AddComponent<PrototypePotions>();
         player.AddComponent<PrototypeTalents>();

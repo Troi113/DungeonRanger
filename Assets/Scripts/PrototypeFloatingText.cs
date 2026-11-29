@@ -29,6 +29,9 @@ public static class PrototypeFloatingText
 
     public static void Heal(Vector3 world, int amount) { if (amount > 0) Add(world, "+" + amount, HealColor); }
 
+    /// <summary>Any short floating text (a sheep's "Baa!").</summary>
+    public static void Say(Vector3 world, string text, Color color) => Add(world, text, color);
+
     private static void Add(Vector3 world, string text, Color color)
     {
         if (Entries.Count >= MaxEntries) Entries.RemoveAt(0);

@@ -22,11 +22,14 @@ public sealed class PrototypeChestModel : MonoBehaviour
     private Vector3 lidPosition;
 
     /// <summary>Builds the model under `chest`, sized to the cube's width, and hides the cube.</summary>
-    public static PrototypeChestModel Build(Transform chest, Renderer placeholder)
+    public static PrototypeChestModel Build(Transform chest, Renderer placeholder) => Build(chest, placeholder, Color.white);
+
+    /// <summary>Same, with the texture tinted (gold chests).</summary>
+    public static PrototypeChestModel Build(Transform chest, Renderer placeholder, Color tint)
     {
         var prefab = PrototypeKayKit.Prefab(Path);
         if (prefab == null) return null;
-        var material = PrototypeKayKit.TextureMaterial(TexturePath, Color.white);
+        var material = PrototypeKayKit.TextureMaterial(TexturePath, tint);
         var model = PrototypeKayKit.Spawn(prefab, chest, material).transform;
         model.name = "Chest_Model";
         var bounds = PrototypeKayKit.LocalBounds(Path, prefab);

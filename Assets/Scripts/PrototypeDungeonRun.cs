@@ -16,6 +16,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         public PrototypeItemPickup[] GeneratedPickups;
         public PrototypeTrap[] Traps;
         public PrototypeChest Chest;
+        public PrototypeChest GoldChest;
         public PrototypeFogOfWar Fog;
     }
 
@@ -93,6 +94,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         runSeed = Random.Range(1, 1000000);
         player.GetComponent<PrototypeScrolls>().Initialize(runSeed);
         player.GetComponent<PrototypePotions>()?.Initialize(runSeed);
+        PrototypeKeys.Clear();
         Floor = 1;
         EnterFloor(false);
     }
@@ -133,6 +135,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         Score = 0;
         ElapsedSeconds = 0f;
         DeepestFloor = 1;
+        PrototypeKeys.Clear();
         bossGoo = null;
         bossSealed = false;
         ClearFloors();
@@ -210,6 +213,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
 
     private void EnterFloor(bool arrivingFromBelow)
     {
+        PrototypeKeys.CurrentFloor = Floor;
         if (floorRoot != null)
         {
             floorRoot.SetActive(false);
@@ -242,6 +246,17 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
     /// Turns some doors into hidden doors (seeded, so a reload hides the same ones). Doors of the
     /// starting room always stay visible, so the ranger is never walled in at the start.
     /// </summary>
+    /// <summary>Two of floors 1-4 (picked from the run seed, never the same floor) get a locked treasure room.</summary>
+    private bool IsTreasureFloor(int floorNumber)
+    {
+        if (floorNumber < 1 || floorNumber > 4) return false;
+        var random = new System.Random(runSeed + 4040);
+        var first = 1 + random.Next(4);
+        var second = 1 + random.Next(3);
+        if (second >= first) second++;
+        return floorNumber == first || floorNumber == second;
+    }
+
     private void HideDoors(PrototypeLevelGenerator.Layout layout, int seed)
     {
         var random = new System.Random(seed + 6161);
@@ -249,7 +264,8 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         foreach (var door in floorRoot.GetComponentsInChildren<PrototypeDoor>(true))
         {
             var roll = random.NextDouble();
-            if (spawnRoom.Contains(door.Cell) || spawnRoom.Contains(door.Cell + door.Direction)) continue;
+            // Locked treasure-room doors are never hidden.
+            if (door.IsLocked || spawnRoom.Contains(door.Cell) || spawnRoom.Contains(door.Cell + door.Direction)) continue;
             if (roll < hiddenDoorChance) door.Hide();
         }
     }
@@ -265,6 +281,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         foreach (var door in state.Root.GetComponentsInChildren<PrototypeDoor>(true)) { dry.Add(door.Cell); dry.Add(door.Cell + door.Direction); }
         foreach (var trap in state.Traps) dry.Add(PrototypeLevelGenerator.WorldToGrid(trap.transform.position));
         if (state.Chest != null) dry.Add(PrototypeLevelGenerator.WorldToGrid(state.Chest.transform.position));
+        if (state.GoldChest != null) dry.Add(PrototypeLevelGenerator.WorldToGrid(state.GoldChest.transform.position));
         PrototypeSewerWater.Create(state.Root.transform, layout.WalkableCells, seed,
             flooded ? PrototypeSewerWater.FloodedFill : PrototypeSewerWater.SewerFill, 5, dry);
     }
@@ -278,7 +295,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         var generator = new PrototypeLevelGenerator();
         // Floor 5 follows Pixel Dungeon's SewerBossLevel: a normal sewer layout (entrance room,
         // tunnels, boss room at the far end) rather than a bare arena.
-        var layout = generator.Build(floorRoot.transform, seed, false, floorNumber, runSeed);
+        var layout = generator.Build(floorRoot.transform, seed, false, floorNumber, runSeed, IsTreasureFloor(floorNumber));
 
         PrototypeDungeonDressing.Apply(floorRoot.transform, seed);
         var state = new FloorState { Root = floorRoot, UpPosition = layout.PlayerSpawn, DownPosition = layout.ExitSpawn };
@@ -291,7 +308,9 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         state.GeneratedPickups = floorRoot.GetComponentsInChildren<PrototypeItemPickup>(true);
         for (var i = 0; i < state.GeneratedPickups.Length; i++) state.GeneratedPickups[i].GeneratedIndex = i;
         state.Traps = floorRoot.GetComponentsInChildren<PrototypeTrap>(true);
-        state.Chest = floorRoot.GetComponentInChildren<PrototypeChest>(true);
+        foreach (var chest in floorRoot.GetComponentsInChildren<PrototypeChest>(true))
+            if (chest.IsGold) state.GoldChest = chest;
+            else state.Chest = chest;
         if (floorNumber < 5) HideDoors(layout, seed);
 
         if (floorNumber < 5) CreateSewerWater(floorNumber, seed, layout, state);
@@ -439,6 +458,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         {
             if (doors[i].IsBurnt || doors[i].IsBurning) save.BurntDoors.Add(i);
             if (doors[i].WasHidden && !doors[i].IsHidden) save.FoundDoors.Add(i);
+            if (doors[i].WasLocked && !doors[i].IsLocked) save.UnlockedDoors.Add(i);
         }
 
         for (var i = 0; i < state.Traps.Length; i++)
@@ -448,6 +468,8 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         }
 
         save.ChestOpened = state.Chest != null && state.Chest.IsOpened;
+        save.GoldChestOpened = state.GoldChest != null && state.GoldChest.IsOpened;
+        save.Keys = PrototypeKeys.Save(floorNumber);
         save.VisitedCells = EncodeCells(state.Fog.VisitedCells);
         save.MappedCells = EncodeCells(state.Fog.MappedCells);
 
@@ -468,6 +490,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         if (data.Floors == null || data.Floors.Count == 0) return false;
 
         runSeed = data.RunSeed;
+        PrototypeKeys.Clear();
         var scrolls = player.GetComponent<PrototypeScrolls>();
         scrolls.Initialize(runSeed);
         scrolls.RestoreKnown(data.KnownScrolls);
@@ -492,6 +515,16 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
             if (floors.ContainsKey(floorSave.Floor)) continue;
             BuildFloor(floorSave.Floor, floorSave);
             floorRoot.SetActive(false);
+        }
+
+        // Older saves kept keys in the inventory: they move to the key tally of the current floor.
+        PrototypeKeys.CurrentFloor = Mathf.Clamp(data.Floor, 1, 5);
+        for (var i = 0; i < inventory.Capacity; i++)
+        {
+            var slotItem = inventory.GetSlot(i);
+            if (slotItem == null || !PrototypeKeys.IsKey(slotItem.ItemId)) continue;
+            for (var k = 0; k < Mathf.Max(1, slotItem.Quantity); k++) PrototypeKeys.Add(PrototypeKeys.TypeOf(slotItem.ItemId));
+            inventory.SetSlot(i, null);
         }
 
         Floor = Mathf.Clamp(data.Floor, 1, 5);
@@ -548,7 +581,16 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
                 if (index >= 0 && index < doors.Length) doors[index].Reveal(false);
         }
 
+        if (saved.UnlockedDoors != null && saved.UnlockedDoors.Count > 0 && state.Root != null)
+        {
+            var doors = state.Root.GetComponentsInChildren<PrototypeDoor>(true);
+            foreach (var index in saved.UnlockedDoors)
+                if (index >= 0 && index < doors.Length) doors[index].Unlock(false);
+        }
+
         if (saved.ChestOpened && state.Chest != null) state.Chest.RestoreOpened();
+        if (saved.GoldChestOpened && state.GoldChest != null) state.GoldChest.RestoreOpened();
+        PrototypeKeys.Restore(saved.Floor, saved.Keys);
 
         foreach (var loose in saved.LooseItems)
         {

@@ -94,12 +94,16 @@ public sealed class PrototypeLevelGenerator
         public readonly List<Vector3> EnemySpawns = new();
         public readonly List<Vector2Int> WalkableCells = new();
         public readonly List<RectInt> RoomBounds = new();
+        /// <summary>The locked treasure room (only when HasTreasureRoom).</summary>
+        public RectInt TreasureRoom;
+        public bool HasTreasureRoom;
         public readonly HashSet<long> BlockedEdges = new();
     }
 
     /// <param name="floor">Dungeon floor (1-5); drives which items are generated.</param>
     /// <param name="runSeed">Run seed for run-wide item quotas (0 = use the floor seed).</param>
-    public Layout Build(Transform root, int seed = Seed, bool showExitMarker = true, int floor = 1, int runSeed = 0)
+    /// <param name="treasureRoom">Turn one room into a locked treasure room (gold chest, no enemies, no other items).</param>
+    public Layout Build(Transform root, int seed = Seed, bool showExitMarker = true, int floor = 1, int runSeed = 0, bool treasureRoom = false)
     {
         var plan = GenerateFloorPlan(seed);
         var occupied = plan.Occupied;
@@ -118,8 +122,10 @@ public sealed class PrototypeLevelGenerator
         BuildFloor(floorRoot, occupied, floorMaterial);
         BuildWalls(wallRoot, occupied, connectedDoors, wallMaterial, blockedEdges);
         BuildDoors(doorRoot, connectedDoors, doorMaterial, seed);
+        var treasureIndex = treasureRoom ? ChooseTreasureRoom(rooms, occupied, blockedEdges, seed) : -1;
+        if (treasureIndex >= 0) LockDoorsOf(doorRoot, rooms[treasureIndex].Bounds);
         var trapCells = BuildTraps(root, occupied, seed, rooms);
-        BuildItemsAndChests(root, rooms, seed, occupied, trapCells, floor, runSeed != 0 ? runSeed : seed);
+        BuildItemsAndChests(root, rooms, seed, occupied, trapCells, floor, runSeed != 0 ? runSeed : seed, treasureIndex);
 
         var entranceCell = rooms[0].Center;
         var exitCell = rooms[rooms.Count - 1].Center;
@@ -138,9 +144,16 @@ public sealed class PrototypeLevelGenerator
         };
         layout.BlockedEdges.UnionWith(blockedEdges);
         foreach (var room in rooms) layout.RoomBounds.Add(room.Bounds);
+        if (treasureIndex >= 0)
+        {
+            layout.HasTreasureRoom = true;
+            layout.TreasureRoom = rooms[treasureIndex].Bounds;
+        }
 
+        // Treasure rooms never spawn enemies.
         for (var i = 1; i < rooms.Count; i++)
         {
+            if (i == treasureIndex) continue;
             layout.EnemySpawns.Add(GridToWorld(rooms[i].Center, 1f));
         }
 
@@ -702,11 +715,68 @@ public sealed class PrototypeLevelGenerator
     /// room cells away from traps and stairs, plus the key and locked chest. Floor 1 also gets a
     /// light starter weapon in the entrance room, since the ranger starts with only a bow.
     /// </summary>
+    /// <summary>
+    /// A room (not the entrance or exit room) whose cells can be shut off while every other
+    /// floor cell stays reachable from the entrance, so locking it never blocks the way. Seeded;
+    /// -1 if no room qualifies.
+    /// </summary>
+    private static int ChooseTreasureRoom(List<Room> rooms, bool[,] occupied, HashSet<long> blockedEdges, int seed)
+    {
+        var candidates = new List<int>();
+        for (var i = 1; i < rooms.Count - 1; i++)
+            if (RestStaysConnected(rooms[i].Bounds, rooms[0].Center, occupied, blockedEdges)) candidates.Add(i);
+        if (candidates.Count == 0) return -1;
+        return candidates[new System.Random(seed + 4747).Next(candidates.Count)];
+    }
+
+    private static bool RestStaysConnected(RectInt excluded, Vector2Int start, bool[,] occupied, HashSet<long> blockedEdges)
+    {
+        var total = 0;
+        for (var x = 0; x < Width; x++)
+        for (var y = 0; y < Height; y++)
+            if (occupied[x, y] && !excluded.Contains(new Vector2Int(x, y))) total++;
+        var visited = new HashSet<Vector2Int> { start };
+        var frontier = new Queue<Vector2Int>();
+        frontier.Enqueue(start);
+        var directions = new[] { Vector2Int.right, Vector2Int.left, Vector2Int.up, Vector2Int.down };
+        while (frontier.Count > 0)
+        {
+            var cell = frontier.Dequeue();
+            foreach (var direction in directions)
+            {
+                var next = cell + direction;
+                if (!IsOccupied(occupied, next.x, next.y) || excluded.Contains(next) || visited.Contains(next)) continue;
+                if (blockedEdges.Contains(EdgeKey(cell, next))) continue;
+                visited.Add(next);
+                frontier.Enqueue(next);
+            }
+        }
+        return visited.Count == total;
+    }
+
+    /// <summary>Locks every door leading into the room.</summary>
+    private static void LockDoorsOf(Transform doorRoot, RectInt room)
+    {
+        foreach (var door in doorRoot.GetComponentsInChildren<PrototypeDoor>(true))
+            if (room.Contains(door.Cell) || room.Contains(door.Cell + door.Direction)) door.Lock();
+    }
+
     private static void BuildItemsAndChests(Transform root, List<Room> rooms, int seed, bool[,] occupied,
-        List<Vector2Int> trapCells, int floor, int runSeed)
+        List<Vector2Int> trapCells, int floor, int runSeed, int treasureIndex = -1)
     {
         var itemRoot = CreateChild(root, "Level_Items");
+        // The boss floor has no room items: only the Amulet, dropped when Goo dies.
+        if (floor >= 5) return;
         var random = new System.Random(seed + 321);
+        // The key and the regular chest go in the first rooms after the entrance that are not the treasure room.
+        var keyRoom = -1;
+        var chestRoom = -1;
+        for (var i = 1; i < rooms.Count; i++)
+        {
+            if (i == treasureIndex) continue;
+            if (keyRoom < 0) keyRoom = i;
+            else if (chestRoom < 0) chestRoom = i;
+        }
 
         // Drop cells: room floor cells, not traps, not the stand points of the stairs or their
         // neighbors (the stairs extend into a neighboring cell), not where the chest and key sit.
@@ -715,8 +785,9 @@ public sealed class PrototypeLevelGenerator
             for (var dx = -1; dx <= 1; dx++)
             for (var dy = -1; dy <= 1; dy++)
                 blocked.Add(stand + new Vector2Int(dx, dy));
-        var keyCell = rooms.Count >= 2 ? OffsetRoomCell(rooms[1], -1, -1) : new Vector2Int(-1, -1);
-        var chestCell = rooms.Count >= 3 ? OffsetRoomCell(rooms[2], 1, 1) : new Vector2Int(-1, -1);
+        var keyCell = keyRoom >= 0 ? OffsetRoomCell(rooms[keyRoom], -1, -1) : new Vector2Int(-1, -1);
+        var chestCell = chestRoom >= 0 ? OffsetRoomCell(rooms[chestRoom], 1, 1) : new Vector2Int(-1, -1);
+        var treasureBounds = treasureIndex >= 0 ? rooms[treasureIndex].Bounds : new RectInt(-10, -10, 0, 0);
         blocked.Add(keyCell);
         blocked.Add(chestCell);
         var cells = new List<Vector2Int>();
@@ -725,7 +796,8 @@ public sealed class PrototypeLevelGenerator
             for (var y = room.Bounds.yMin; y < room.Bounds.yMax; y++)
             {
                 var cell = new Vector2Int(x, y);
-                if (x >= 0 && y >= 0 && x < Width && y < Height && occupied[x, y] && !blocked.Contains(cell)) cells.Add(cell);
+                if (x >= 0 && y >= 0 && x < Width && y < Height && occupied[x, y] && !blocked.Contains(cell) && !treasureBounds.Contains(cell))
+                    cells.Add(cell);
             }
 
         if (floor == 1)
@@ -744,11 +816,13 @@ public sealed class PrototypeLevelGenerator
             PrototypeItemPickup.CreateForItem(itemRoot, GridToWorld(cell, 0f), item);
         }
 
-        if (rooms.Count < 2) return;
-        PrototypeItemPickup.CreateRuntime(itemRoot, GridToWorld(keyCell, 0f), "Item_Key", "key", "Key",
-            PrototypeEquipmentSlot.None, new Color(1f, 0.82f, 0.1f));
+        if (treasureIndex >= 0) BuildTreasure(itemRoot, rooms[treasureIndex], cells, random);
 
-        if (rooms.Count >= 3)
+        if (keyRoom < 0) return;
+        PrototypeItemPickup.CreateRuntime(itemRoot, GridToWorld(keyCell, 0f), "Item_Key", PrototypeKeys.RegularId, "Key",
+            PrototypeEquipmentSlot.None, PrototypeItemCatalog.KeyColor(PrototypeKeyType.Regular));
+
+        if (chestRoom >= 0)
         {
             var chestObject = new GameObject("Chest_Locked_01");
             chestObject.transform.SetParent(itemRoot, false);
@@ -763,6 +837,34 @@ public sealed class PrototypeLevelGenerator
             PrototypeItemCatalog.Describe(reward.ItemId, out var rewardName, out var rewardColor);
             chestObject.AddComponent<PrototypeChest>().Initialize(chestVisual.GetComponent<Renderer>(), reward.ItemId, rewardName,
                 reward.EquipmentSlot, rewardColor);
+        }
+    }
+
+    /// <summary>
+    /// The treasure room's gold chest (a random wand inside) at the room's centre, plus the silver
+    /// key (opens the room) and the gold key (opens the chest) on free cells elsewhere on the floor.
+    /// </summary>
+    private static void BuildTreasure(Transform itemRoot, Room room, List<Vector2Int> cells, System.Random random)
+    {
+        var chestObject = new GameObject("Chest_Gold");
+        chestObject.transform.SetParent(itemRoot, false);
+        chestObject.transform.position = GridToWorld(room.Center, 0f);
+        chestObject.transform.rotation = Quaternion.LookRotation(Vector3.back);
+        var chestVisual = CreateCube("Chest_Visual", chestObject.transform, new Vector3(0f, 0.55f, 0f), new Vector3(1.8f, 1.1f, 1.3f),
+            CreateMaterial("Gold Chest Material", new Color(0.85f, 0.65f, 0.2f)));
+        DisableCollider(chestVisual);
+        var wand = PrototypeWands.RandomWand(random);
+        chestObject.AddComponent<PrototypeChest>().Initialize(chestVisual.GetComponent<Renderer>(), wand, PrototypeWands.NameOf(wand.ItemId), true);
+
+        foreach (var type in new[] { PrototypeKeyType.Silver, PrototypeKeyType.Gold })
+        {
+            if (cells.Count == 0) return;
+            var index = random.Next(cells.Count);
+            var cell = cells[index];
+            cells.RemoveAt(index);
+            var id = PrototypeKeys.IdOf(type);
+            PrototypeItemCatalog.Describe(id, out var keyName, out var keyColor);
+            PrototypeItemPickup.CreateRuntime(itemRoot, GridToWorld(cell, 0f), $"Item_{id}", id, keyName, PrototypeEquipmentSlot.None, keyColor);
         }
     }
 

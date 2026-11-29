@@ -20,6 +20,8 @@ public sealed class PrototypeInventoryItem
     public bool IsIdentified = true;
     public int Quantity = 1;
     public int Hits;            // enemy hits landed while unidentified (identifies weapons over time)
+    public int Charges;         // wands: charges left
+    [NonSerialized] public float RechargeProgress; // wands: seconds toward the next charge
 
     public PrototypeInventoryItem(string itemId, PrototypeEquipmentSlot equipmentSlot = PrototypeEquipmentSlot.None)
     {
@@ -59,6 +61,13 @@ public sealed class PrototypeInventory : MonoBehaviour
         if (item == null)
         {
             return false;
+        }
+
+        // Keys go to the per-floor key tally (HUD), never into a slot.
+        if (PrototypeKeys.IsKey(item.ItemId))
+        {
+            for (var i = 0; i < Mathf.Max(1, item.Quantity); i++) PrototypeKeys.Add(PrototypeKeys.TypeOf(item.ItemId));
+            return true;
         }
 
         if (PrototypeScrolls.IsScroll(item.ItemId) || PrototypePotions.IsPotion(item.ItemId))
@@ -106,7 +115,10 @@ public sealed class PrototypeInventory : MonoBehaviour
         slots[inventoryIndex] = slots[targetIndex];
         slots[targetIndex] = item;
         // Unidentified equipment may turn out cursed when worn; identifying it first makes it safe.
-        if (!item.IsIdentified && !item.IsCursed && UnityEngine.Random.value < equipCurseChance) item.IsCursed = true;
+        // (Rings roll their curse when generated, Pixel Dungeon style.)
+        if (!PrototypeRings.IsRing(item.ItemId) && !item.IsIdentified && !item.IsCursed && UnityEngine.Random.value < equipCurseChance) item.IsCursed = true;
+        if (item.IsCursed && PrototypeRings.IsRing(item.ItemId) && !item.IsIdentified)
+            PrototypeGameLog.Add($"The {PrototypeRings.NameOf(item.ItemId)} tightens around your finger painfully!");
         if (item.IsCursed) item.IsIdentified = true;
         InventoryChanged?.Invoke();
         return true;

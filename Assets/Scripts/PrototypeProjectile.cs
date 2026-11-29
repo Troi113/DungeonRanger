@@ -14,6 +14,9 @@ public sealed class PrototypeProjectile : MonoBehaviour
     private float pointBlankMissChance;
     private PrototypeEnemy missed;
 
+    /// <summary>The ranger's inventory, so hits can train the Spirit Bow.</summary>
+    public PrototypeInventory Shooter { get; set; }
+
     public void Initialize(Vector3 initialDirection, float projectileSpeed, int projectileDamage, float range,
         Vector3 shooterPosition = default, float missChanceWithinOneBlock = 0f)
     {
@@ -68,6 +71,7 @@ public sealed class PrototypeProjectile : MonoBehaviour
         if (target != null)
         {
             target.TakeDamage(damage, true);
+            PrototypeSpiritBow.OnHit(Shooter, target.transform.position);
             FindAnyObjectByType<PrototypeTalents>()?.OnBowHit(target);
             PrototypeGameFeel.Sparks(transform.position, new Color(0.8f, 0.95f, 1f), 8);
             PrototypeGameFeel.Shake(0.1f, 0.1f);

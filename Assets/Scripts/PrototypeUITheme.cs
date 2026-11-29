@@ -42,7 +42,7 @@ public static class PrototypeUITheme
 
     private static Texture2D Load(string path)
     {
-        if (Cache.TryGetValue(path, out var texture)) return texture;
+        if (Cache.TryGetValue(path, out var texture) && texture != null) return texture;
         texture = Resources.Load<Texture2D>(path);
         if (texture == null) Debug.LogWarning($"UI theme texture missing: Resources/{path}");
         else if (QualitySettings.activeColorSpace == ColorSpace.Linear) texture = ToLinearCopy(texture);

@@ -8,7 +8,7 @@ using System.Collections.Generic;
 ///   (PD guarantees them by depth through a catch-up quota; here the floors are picked once from
 ///   the run seed, so a floor always gets the same items, including after save/load).
 /// - Random items: 3, plus one more for each 40% roll. Each picks a category by weight
-///   (potion 50, scroll 40, weapon 15, armor 10) and that category's weight halves for the rest
+///   (potion 50, scroll 40, weapon 15, armor 10, ring 4) and that category's weight halves for the rest
 ///   of the floor, keeping drops varied. Strength and Upgrade never drop randomly.
 /// The boss floor gets random items only.
 /// </summary>
@@ -23,8 +23,9 @@ public static class PrototypeItemGenerator
     private const int StrengthPotionsPerRun = 2;
     private const int UpgradeScrollsPerRun = 3;
 
-    private enum Category { Potion, Scroll, Weapon, Armor }
-    private static readonly float[] CategoryWeights = { 50f, 40f, 15f, 10f };
+    private enum Category { Potion, Scroll, Weapon, Armor, Ring }
+    // Rings are rare, as in Pixel Dungeon.
+    private static readonly float[] CategoryWeights = { 50f, 40f, 15f, 10f, 4f };
 
     private static readonly string[] RandomPotions = { PrototypePotions.Healing, PrototypePotions.Experience, PrototypePotions.LiquidFlame, PrototypePotions.Invisibility };
     private static readonly float[] RandomPotionWeights = { 45f, 4f, 15f, 10f };
@@ -72,6 +73,8 @@ public static class PrototypeItemGenerator
             case Category.Weapon:
                 return WithEquipmentTraits(new PrototypeInventoryItem(PrototypeMeleeWeapons.Get(random.Next(PrototypeMeleeWeapons.Count)).Id,
                     PrototypeEquipmentSlot.Weapon), random);
+            case Category.Ring:
+                return PrototypeRings.RandomRing(random);
             default:
                 return WithEquipmentTraits(new PrototypeInventoryItem(PrototypeArmors.PickRandom(random).Id, PrototypeEquipmentSlot.Armor), random);
         }

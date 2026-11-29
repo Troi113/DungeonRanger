@@ -14,10 +14,11 @@ public sealed class PrototypePlayerStats : MonoBehaviour
     /// <summary>Strength: equipment needs enough of it (see PrototypeStrength); Potions of Strength raise it.</summary>
     public int Strength { get; private set; }
     public int CurrentHealth { get; private set; }
-    /// <summary>Experience level (Pixel Dungeon: each level needs 5 + 5 x level experience and gives +5 max health).</summary>
+    /// <summary>Experience level (each level needs half of Pixel Dungeon's 5 + 5 x level experience and gives +5 max health).</summary>
     public int Level { get; private set; } = 1;
     public int Experience { get; private set; }
-    public int ExperienceToLevel => 5 + Level * 5;
+    // Half of Pixel Dungeon's 5 + 5 x level, so levels (and talents) come twice as fast.
+    public int ExperienceToLevel => Mathf.CeilToInt((5 + Level * 5) * 0.5f);
     public bool IsDead => CurrentHealth <= 0;
 
     public event Action<int, int> HealthChanged;

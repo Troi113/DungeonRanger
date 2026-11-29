@@ -125,9 +125,13 @@ public sealed class PrototypeCombat : MonoBehaviour
         PrototypeEnergyArrow.Build(arrow.transform);
 
         var projectile = arrow.AddComponent<PrototypeProjectile>();
-        // The one-hit cheat never misses.
-        projectile.Initialize(direction, projectileSpeed, OneHitBowEnabled ? int.MaxValue : bowDamage, bowRange,
-            transform.position, OneHitBowEnabled ? 0f : pointBlankMissChance);
+        var inventory = GetComponent<PrototypeInventory>();
+        // The Spirit Bow's level adds damage; a Ring of Accuracy changes point-blank misses. The one-hit cheat never misses.
+        var damage = bowDamage + PrototypeSpiritBow.Level(inventory);
+        var missChance = pointBlankMissChance * PrototypeRings.MissChanceMultiplier(inventory);
+        projectile.Initialize(direction, projectileSpeed, OneHitBowEnabled ? int.MaxValue : damage, bowRange,
+            transform.position, OneHitBowEnabled ? 0f : missChance);
+        projectile.Shooter = inventory;
     }
 
     private void PerformMeleeAttack(PrototypeMeleeWeapons.WeaponData weapon)

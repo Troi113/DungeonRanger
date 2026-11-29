@@ -39,7 +39,9 @@ public static class PrototypeItemVisuals
             case "axe": return Folder + "Axe/axe";
             case "spear": return Folder + "Spear/spear";
             case "food": return Folder + "Loaf/loaf";
-            case "key": return Folder + "Key/key";
+            case PrototypeKeys.RegularId:
+            case PrototypeKeys.SilverId:
+            case PrototypeKeys.GoldId: return Folder + "Key/key";
             case "cloth_armor": return Folder + "ClothArmor/cloth_armor";
             case "leather_armor": return Folder + "LeatherArmor/leather_armor";
             case "mail_armor": return Folder + "MailArmor/mail_armor";
@@ -50,7 +52,7 @@ public static class PrototypeItemVisuals
 
     /// <summary>Items that keep their upright pose (potions, bread, scrolls lying along their roll, armor) instead of tipping onto a side.</summary>
     public static bool StandsUpright(string itemId) =>
-        PrototypePotions.IsPotion(itemId) || itemId == "food" || PrototypeScrolls.IsScroll(itemId) || IsArmor(itemId);
+        PrototypePotions.IsPotion(itemId) || itemId == "food" || PrototypeScrolls.IsScroll(itemId) || IsArmor(itemId) || PrototypeRings.IsRing(itemId);
 
     private static bool IsArmor(string itemId) => itemId == "cloth_armor" || itemId == "leather_armor" || itemId == "mail_armor";
 
@@ -92,6 +94,8 @@ public static class PrototypeItemVisuals
         if (PrototypePotions.IsPotion(itemId)) return 0.8f;
         if (PrototypeScrolls.IsScroll(itemId)) return 0.9f;
         if (IsArmor(itemId)) return 1.2f;
+        if (PrototypeWands.IsWand(itemId)) return 1.3f;
+        if (PrototypeRings.IsRing(itemId)) return 0.7f;
         return itemId switch { "food" => 1f, "key" => 0.9f, "knife" => 1.1f, "spear" => 2.2f, _ => 1.5f };
     }
 
@@ -122,6 +126,8 @@ public static class PrototypeItemVisuals
     /// </summary>
     public static GameObject Create(string itemId, Transform parent, float size, bool centered = false)
     {
+        if (PrototypeWands.IsWand(itemId)) return CreateProcedural(itemId, parent, size, centered, WandModelLength, PrototypeWandModel.Build);
+        if (PrototypeRings.IsRing(itemId)) return CreateProcedural(itemId, parent, size, centered, RingModelLength, PrototypeRingModel.Build);
         var path = ModelPath(itemId);
         if (path == null) return null;
         var prefab = PrototypeKayKit.Prefab(path);
@@ -139,10 +145,32 @@ public static class PrototypeItemVisuals
         return holder.gameObject;
     }
 
+    // Wand and ring models are built about this tall along +Y, resting on y = 0 (see PrototypeWandModel, PrototypeRingModel).
+    private const float WandModelLength = 1.03f;
+    private const float RingModelLength = 1.05f;
+
+    /// <summary>A procedural model (wands, rings), sized and placed like the imported models.</summary>
+    private static GameObject CreateProcedural(string itemId, Transform parent, float size, bool centered, float length,
+        System.Action<string, Transform> build)
+    {
+        var holder = new GameObject($"Model_{itemId}").transform;
+        holder.SetParent(parent, false);
+        var model = new GameObject("Model").transform;
+        model.SetParent(holder, false);
+        build(itemId, model);
+        var scale = size / length;
+        model.localScale = Vector3.one * scale;
+        model.localPosition = centered ? Vector3.down * (length * 0.5f * scale) : Vector3.zero;
+        return holder.gameObject;
+    }
+
     /// <summary>Swaps the imported materials for shared runtime ones (tinting potion liquid, see-through glass).</summary>
     private static void ApplyMaterials(GameObject model, string itemId)
     {
         var isPotion = PrototypePotions.IsPotion(itemId);
+        // The three keys share one model in their own metal colours.
+        var isKey = PrototypeKeys.IsKey(itemId);
+        var keyColor = PrototypeItemCatalog.KeyColor(PrototypeKeys.TypeOf(itemId));
         model.GetComponentsInChildren(true, RendererBuffer);
         foreach (var renderer in RendererBuffer)
         {
@@ -163,6 +191,10 @@ public static class PrototypeItemVisuals
                 else if (isPotion && IsNamed(name, PotionGlass))
                 {
                     materials[i] = Shared("glass", new Color(0.85f, 0.92f, 0.95f, GlassAlpha), true, 0.9f);
+                }
+                else if (isKey)
+                {
+                    materials[i] = Shared($"key {keyColor}", keyColor, false, 0.7f);
                 }
                 else
                 {
@@ -188,7 +220,8 @@ public static class PrototypeItemVisuals
 
     private static Material Shared(string key, Color color, bool transparent, float smoothness, Color emission = default)
     {
-        if (Materials.TryGetValue(key, out var material)) return material;
+        // A cached object destroyed when Play mode ended is rebuilt (the editor keeps statics).
+        if (Materials.TryGetValue(key, out var material) && material != null) return material;
         var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
         material = new Material(shader) { name = $"Item {key}" };
         material.SetColor("_BaseColor", color);

@@ -16,6 +16,7 @@ public sealed class PrototypeItemSave
     public bool IsIdentified = true;
     public int Quantity = 1;
     public int Hits;
+    public int Charges;
 
     public static PrototypeItemSave From(PrototypeInventoryItem item)
     {
@@ -29,7 +30,8 @@ public sealed class PrototypeItemSave
             IsCursed = item.IsCursed,
             IsIdentified = item.IsIdentified,
             Quantity = item.Quantity,
-            Hits = item.Hits
+            Hits = item.Hits,
+            Charges = item.Charges
         };
     }
 
@@ -42,6 +44,7 @@ public sealed class PrototypeItemSave
             IsCursed = IsCursed,
             IsIdentified = IsIdentified,
             Hits = Hits,
+            Charges = Charges,
             Quantity = Mathf.Max(1, Quantity)
         };
     }
@@ -80,6 +83,11 @@ public sealed class PrototypeFloorSave
     // Indexes of generated-hidden doors the ranger has found.
     public List<int> FoundDoors = new();
     public bool ChestOpened;
+    public bool GoldChestOpened;
+    // Indexes of locked (treasure room) doors the ranger has unlocked.
+    public List<int> UnlockedDoors = new();
+    // Keys found on this floor and not yet used: regular, silver, gold.
+    public List<int> Keys = new();
     public List<int> VisitedCells = new();
     public List<int> MappedCells = new();
     public bool AmuletPresent;
