@@ -19,10 +19,10 @@ public sealed class PrototypeLevelGenerator
     // 32x32, but rooms and one-tile corridors now have enough space for live
     // movement and ranged combat.
     public const float TileSize = 4f;
-    private const float WallThickness = 0.25f;
-    private const float TrapWidth = 4f;
+    internal const float WallThickness = 0.25f;
+    internal const float TrapWidth = 4f;
     private const float TrapTriggerHeight = 4f;
-    private const float WallHeight = 2.5f;
+    internal const float WallHeight = 2.5f;
     private const float DoorWidth = 3f;
     private const float DoorHeight = 2.2f;
     private const float DoorFrameThickness = 0.12f;
@@ -828,7 +828,7 @@ public sealed class PrototypeLevelGenerator
         return false;
     }
 
-    private static Color TrapColor(PrototypeTrapType trapType)
+    internal static Color TrapColor(PrototypeTrapType trapType)
     {
         return trapType switch
         {

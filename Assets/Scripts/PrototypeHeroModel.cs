@@ -25,8 +25,12 @@ public sealed class PrototypeHeroModel : MonoBehaviour
     private string playing;
     private string chosenDeath;
 
-    private void Start()
+    private void Start() => BuildModel();
+
+    /// <summary>Builds the Ranger model once. Also called by the editor showcase, outside Play mode (posed in the idle clip's first frame).</summary>
+    public void BuildModel()
     {
+        if (model != null) return;
         movement = GetComponent<PrototypePlayerMovement>();
         stats = GetComponent<PrototypePlayerStats>();
         var prefab = PrototypeKayKit.Prefab(CharacterPath);
@@ -57,6 +61,7 @@ public sealed class PrototypeHeroModel : MonoBehaviour
                     animator.AddClip(clip, clip.name);
                 }
         Play(idleClip, WrapMode.Loop);
+        if (!Application.isPlaying && animator.GetClip(idleClip) is { } idle) idle.SampleAnimation(instance, 0f);
     }
 
     private void Update()

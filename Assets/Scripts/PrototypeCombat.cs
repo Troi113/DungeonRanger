@@ -121,27 +121,13 @@ public sealed class PrototypeCombat : MonoBehaviour
         var arrow = new GameObject();
         arrow.name = "Arrow_Projectile";
         arrow.transform.SetPositionAndRotation(transform.position + Vector3.up * 0.15f + direction * 0.65f, Quaternion.LookRotation(direction));
-        var shaftMaterial = CreateMaterial("Prototype Arrow Shaft", new Color(0.68f, 0.4f, 0.16f));
-        var tipMaterial = CreateMaterial("Prototype Arrow Tip", new Color(0.85f, 0.88f, 0.9f));
-        AddArrowPart(arrow.transform, "Shaft", Vector3.zero, new Vector3(0.12f, 0.12f, 1.15f), shaftMaterial);
-        AddArrowPart(arrow.transform, "Arrowhead", new Vector3(0f, 0f, 0.65f), new Vector3(0.3f, 0.16f, 0.25f), tipMaterial);
-        AddArrowPart(arrow.transform, "Fletching", new Vector3(0f, 0f, -0.48f), new Vector3(0.32f, 0.1f, 0.25f), tipMaterial);
+        // A blue energy bolt with a faint glow (presentation only).
+        PrototypeEnergyArrow.Build(arrow.transform);
 
         var projectile = arrow.AddComponent<PrototypeProjectile>();
         // The one-hit cheat never misses.
         projectile.Initialize(direction, projectileSpeed, OneHitBowEnabled ? int.MaxValue : bowDamage, bowRange,
             transform.position, OneHitBowEnabled ? 0f : pointBlankMissChance);
-    }
-
-    private static void AddArrowPart(Transform parent, string partName, Vector3 position, Vector3 scale, Material material)
-    {
-        var part = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        part.name = partName;
-        part.transform.SetParent(parent, false);
-        part.transform.localPosition = position;
-        part.transform.localScale = scale;
-        part.GetComponent<Renderer>().sharedMaterial = material;
-        part.GetComponent<Collider>().enabled = false;
     }
 
     private void PerformMeleeAttack(PrototypeMeleeWeapons.WeaponData weapon)

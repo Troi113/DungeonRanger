@@ -1,7 +1,12 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-/// <summary>Simple title screen for the playable prototype.</summary>
+/// <summary>
+/// Simple title screen for the playable prototype. Runs in edit mode too, so the Showcase
+/// scene shows it in the Game view without pressing Play; outside Play mode it can be browsed
+/// but starting, deleting and changing settings do nothing.
+/// </summary>
+[ExecuteAlways]
 public sealed class PrototypeMainMenu : MonoBehaviour
 {
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -27,7 +32,7 @@ public sealed class PrototypeMainMenu : MonoBehaviour
     /// <summary>Switches panel; opening any panel other than the title screen plays the menu clap.</summary>
     private void Open(MenuView next)
     {
-        if (next != view && next != MenuView.Main) PrototypeSfx.MenuOpen();
+        if (Application.isPlaying && next != view && next != MenuView.Main) PrototypeSfx.MenuOpen();
         view = next;
     }
 
@@ -108,7 +113,7 @@ public sealed class PrototypeMainMenu : MonoBehaviour
                 PrototypeUITheme.Label(new Rect(main.x + 70f, main.y + 8f, main.width - 80f, 28f), $"Slot {i + 1}:  Continue  -  {floorText}", 16, PrototypeUITheme.Gold, TextAnchor.MiddleLeft, true);
                 PrototypeUITheme.Label(new Rect(main.x + 70f, main.y + 34f, main.width - 80f, 22f), $"Level {save.Level}   Score {save.Score}   {PrototypeLeaderboard.FormatTime(save.ElapsedSeconds)}", 13, PrototypeUITheme.Parchment);
                 PrototypeUITheme.Label(new Rect(main.x + 70f, main.y + 56f, main.width - 80f, 20f), $"Last played: {playedText}", 12, PrototypeUITheme.Muted);
-                if (GUI.Button(main, GUIContent.none, GUIStyle.none))
+                if (GUI.Button(main, GUIContent.none, GUIStyle.none) && Application.isPlaying)
                 {
                     PrototypeSaveSystem.ActiveSlot = i;
                     PrototypeSaveSystem.RequestContinue(save);
@@ -139,7 +144,7 @@ public sealed class PrototypeMainMenu : MonoBehaviour
             $"Delete the game in Slot {deleteSlot + 1}? This cannot be undone.", 15, PrototypeUITheme.Parchment, TextAnchor.MiddleCenter, false, true);
         if (PrototypeUITheme.Button(new Rect(panel.x + 36f, panel.y + 160f, 180f, 48f), "Delete"))
         {
-            PrototypeSaveSystem.Delete(deleteSlot);
+            if (Application.isPlaying) PrototypeSaveSystem.Delete(deleteSlot);
             LoadSlots();
             Open(MenuView.GamesInProgress);
         }
@@ -184,14 +189,16 @@ public sealed class PrototypeMainMenu : MonoBehaviour
         var width = panel.width - 80f;
         PrototypeUITheme.Label(new Rect(x, panel.y + 80f, width, 26f), $"Volume  {Mathf.RoundToInt(PrototypeSettings.Volume * 100f)}%", 16, PrototypeUITheme.Parchment, TextAnchor.MiddleLeft, true);
         var volume = GUI.HorizontalSlider(new Rect(x, panel.y + 114f, width, 20f), PrototypeSettings.Volume, 0f, 1f);
-        if (!Mathf.Approximately(volume, PrototypeSettings.Volume)) PrototypeSettings.SetVolume(volume);
-        if (PrototypeUITheme.Button(new Rect(x, panel.y + 152f, width, 46f), PrototypeSettings.Fullscreen ? "Fullscreen: On" : "Fullscreen: Off"))
+        if (Application.isPlaying && !Mathf.Approximately(volume, PrototypeSettings.Volume)) PrototypeSettings.SetVolume(volume);
+        if (PrototypeUITheme.Button(new Rect(x, panel.y + 152f, width, 46f), PrototypeSettings.Fullscreen ? "Fullscreen: On" : "Fullscreen: Off")
+            && Application.isPlaying)
             PrototypeSettings.SetFullscreen(!PrototypeSettings.Fullscreen);
         if (PrototypeUITheme.Button(new Rect(x, panel.y + 250f, width, 46f), "Back")) Open(MenuView.Main);
     }
 
     private static void StartNewGame(int slot)
     {
+        if (!Application.isPlaying) return;
         PrototypeSaveSystem.ActiveSlot = slot;
         PrototypeSaveSystem.Delete(slot);
         PrototypeSaveSystem.RequestContinue(null);

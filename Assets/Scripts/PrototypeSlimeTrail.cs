@@ -4,6 +4,8 @@ using UnityEngine;
 /// <summary>
 /// Goo leaves slime puddles behind as it moves. A ranger standing in slime moves slower and
 /// cannot tumble (PrototypePlayerMovement asks IsSlimed). Puddles shrink away after a while.
+/// A puddle is drawn only while its cell is in view through the fog of war (it still slows
+/// you when unseen).
 /// </summary>
 public sealed class PrototypeSlimeTrail : MonoBehaviour
 {
@@ -15,6 +17,7 @@ public sealed class PrototypeSlimeTrail : MonoBehaviour
     private sealed class Puddle
     {
         public Transform Transform;
+        public Renderer Renderer;
         public Vector3 Position;
         public float Age;
         public float Radius;
@@ -27,6 +30,7 @@ public sealed class PrototypeSlimeTrail : MonoBehaviour
     private Vector3 lastDrop;
     private Material slime;
     private PrototypeEnemy enemy;
+    private PrototypeFogOfWar fog;
 
     /// <summary>True when the position is inside any slime puddle.</summary>
     public static bool IsSlimed(Vector3 position)
@@ -59,6 +63,7 @@ public sealed class PrototypeSlimeTrail : MonoBehaviour
             var shrink = Mathf.Clamp01(remaining / shrinkSeconds);
             puddle.Radius = puddleRadius * shrink;
             puddle.Transform.localScale = new Vector3(puddleRadius * 2f * shrink, 0.03f, puddleRadius * 2f * shrink);
+            puddle.Renderer.enabled = InView(puddle.Position);
         }
 
         if (enemy == null || !enemy.IsAlive) return;
@@ -78,9 +83,19 @@ public sealed class PrototypeSlimeTrail : MonoBehaviour
         disc.transform.position = position;
         disc.transform.localScale = new Vector3(puddleRadius * 2f, 0.03f, puddleRadius * 2f);
         disc.GetComponent<Renderer>().sharedMaterial = slime;
-        var puddle = new Puddle { Transform = disc.transform, Position = position, Radius = puddleRadius };
+        var renderer = disc.GetComponent<Renderer>();
+        renderer.enabled = InView(position);
+        var puddle = new Puddle { Transform = disc.transform, Renderer = renderer, Position = position, Radius = puddleRadius };
         mine.Add(puddle);
         Active.Add(puddle);
+    }
+
+    /// <summary>True when the cell is visible right now (or there is no fog on this floor).</summary>
+    private bool InView(Vector3 position)
+    {
+        // The floor's fog is added after Goo; look it up until found.
+        if (fog == null) fog = GetComponentInParent<PrototypeFogOfWar>();
+        return fog == null || fog.IsCellVisible(PrototypeLevelGenerator.WorldToGrid(position));
     }
 
     private void Remove(Puddle puddle)

@@ -16,6 +16,11 @@ public static class PrototypeItemVisuals
     // The potion model's liquid and glass materials (from its MTL).
     private const string PotionLiquid = "mat2";
     private const string PotionGlass = "mat24";
+    // Potion look: richer liquid with a slight glow, behind fainter glass that no longer washes it out.
+    private const float LiquidSaturation = 1.3f;
+    private const float LiquidBrightness = 1.15f;
+    private const float LiquidGlow = 0.35f;
+    private const float GlassAlpha = 0.18f;
 
     // Floor pickups are drawn twice their in-flight size so they stand out.
     private const float FloorScale = 2f;
@@ -152,12 +157,12 @@ public static class PrototypeItemVisuals
                     : source.HasProperty("_Color") ? source.color : Color.grey;
                 if (isPotion && IsNamed(name, PotionLiquid) && PrototypePotions.Current != null)
                 {
-                    color = PrototypePotions.Current.TintOf(itemId);
-                    materials[i] = Shared($"liquid {color}", color, false, 0.6f);
+                    color = Vivid(PrototypePotions.Current.TintOf(itemId));
+                    materials[i] = Shared($"liquid {color}", color, false, 0.6f, color * LiquidGlow);
                 }
                 else if (isPotion && IsNamed(name, PotionGlass))
                 {
-                    materials[i] = Shared("glass", new Color(0.85f, 0.92f, 0.95f, 0.35f), true, 0.9f);
+                    materials[i] = Shared("glass", new Color(0.85f, 0.92f, 0.95f, GlassAlpha), true, 0.9f);
                 }
                 else
                 {
@@ -172,7 +177,16 @@ public static class PrototypeItemVisuals
     // Imported material names may carry a suffix such as " (Instance)".
     private static bool IsNamed(string name, string material) => name == material || name.StartsWith(material + " ");
 
-    private static Material Shared(string key, Color color, bool transparent, float smoothness)
+    /// <summary>A more saturated, slightly brighter version of a potion color.</summary>
+    private static Color Vivid(Color color)
+    {
+        Color.RGBToHSV(color, out var h, out var sat, out var v);
+        var vivid = Color.HSVToRGB(h, Mathf.Clamp01(sat * LiquidSaturation), Mathf.Clamp01(v * LiquidBrightness));
+        vivid.a = 1f;
+        return vivid;
+    }
+
+    private static Material Shared(string key, Color color, bool transparent, float smoothness, Color emission = default)
     {
         if (Materials.TryGetValue(key, out var material)) return material;
         var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
@@ -180,6 +194,11 @@ public static class PrototypeItemVisuals
         material.SetColor("_BaseColor", color);
         material.color = color;
         if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", smoothness);
+        if (emission.maxColorComponent > 0f && material.HasProperty("_EmissionColor"))
+        {
+            material.EnableKeyword("_EMISSION");
+            material.SetColor("_EmissionColor", emission);
+        }
         if (transparent)
         {
             material.SetFloat("_Surface", 1f);

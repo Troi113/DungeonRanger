@@ -19,6 +19,9 @@ public sealed class PrototypeEnemy : MonoBehaviour
     [SerializeField] private int attackDamage = 1;
     [SerializeField] private int minAttackDamage = 1;
     [SerializeField] private int maxAttackDamage = 1;
+    // Goo: touching it hurts a fixed amount (armor does not help) once per interval.
+    [SerializeField] private int bossContactDamage = 2;
+    [SerializeField] private float bossContactInterval = 1f;
     [Tooltip("Hits on this enemy are reduced by a random 0..defense, never below 1.")]
     [SerializeField] private int defense;
     [SerializeField] private float hitSlowDuration = 1.5f;
@@ -131,6 +134,10 @@ public sealed class PrototypeEnemy : MonoBehaviour
         blockedEdges = blockedRoomEdges != null ? new HashSet<long>(blockedRoomEdges) : new HashSet<long>();
         random = new System.Random(randomSeed);
         ChoosePatrolTarget();
+        // A kinematic body (moved by script as before) so doorway triggers notice the enemy and open.
+        if (!TryGetComponent<Rigidbody>(out var body)) body = gameObject.AddComponent<Rigidbody>();
+        body.isKinematic = true;
+        body.useGravity = false;
     }
 
     private void Update()
@@ -287,9 +294,9 @@ public sealed class PrototypeEnemy : MonoBehaviour
         chaseSpeed = 6f; // 2x the original 3
         // Reaches to the edge of its big model, not just its small body.
         attackRange = 4.2f;
-        // Charge damage stays fixed at 2; normal contact attacks roll Goo's damage range.
+        // Charge damage stays fixed at 2. Contact: 2 damage every second while the ranger is close.
         attackDamage = 2;
-        attackCooldown = 1.8f;
+        attackCooldown = bossContactInterval;
         WakeUp();
         charge = gameObject.AddComponent<PrototypeGooCharge>();
         charge.Initialize(player, chaseSpeed, attackDamage);
@@ -348,7 +355,14 @@ public sealed class PrototypeEnemy : MonoBehaviour
         var stats = player.GetComponent<PrototypePlayerStats>();
         if (stats == null) return;
         PrototypeGameLog.Add($"{DisplayName} attacks you.");
-        var dealt = stats.TakeAttackDamage(PrototypeMobs.RollDamage(minAttackDamage, maxAttackDamage));
+        int dealt;
+        if (isBoss)
+        {
+            var before = stats.CurrentHealth;
+            stats.TakeDamage(bossContactDamage);
+            dealt = before - stats.CurrentHealth;
+        }
+        else dealt = stats.TakeAttackDamage(PrototypeMobs.RollDamage(minAttackDamage, maxAttackDamage));
         if (dealt <= 0) PrototypeGameLog.Add("Your armor absorbs the blow.");
         if (dealt > 0 && hasMobData && mob.HasOnHitEffect && UnityEngine.Random.value < mob.OnHitChance)
         {

@@ -2,7 +2,8 @@ using System.Collections;
 using UnityEngine;
 
 /// <summary>
-/// A generated door that opens when the ranger enters its doorway.
+/// A generated door that opens when the ranger or an enemy enters its doorway, and closes
+/// when the last of them leaves.
 /// Each door has a deterministic alert roll and only alerts enemies in the
 /// room that owns that doorway.
 /// Doors are wooden (PrototypeDoorModel) and burn: fire on either side of the doorway, or a
@@ -26,6 +27,8 @@ public sealed class PrototypeDoor : MonoBehaviour
     private Vector3 openPanelPosition;
     private Coroutine panelAnimation;
     private GameObject heldOpenBy;
+    // The ranger and enemies standing in the doorway.
+    private readonly System.Collections.Generic.HashSet<Component> occupants = new();
     private Transform model;
     private Vector3 modelClosedPosition;
     private PrototypeDoorFire fire;
@@ -118,37 +121,43 @@ public sealed class PrototypeDoor : MonoBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
-        if (!initialized || IsOpen || IsBurnt)
-        {
-            return;
-        }
-
-        if (other.GetComponentInParent<PrototypePlayerMovement>() == null)
-        {
-            return;
-        }
-
-        Open();
+        if (!initialized || IsBurnt) return;
+        var occupant = Occupant(other, out var isPlayer);
+        if (occupant == null) return;
+        occupants.Add(occupant);
+        // Only the ranger opening a door can alert the room behind it.
+        if (!IsOpen) Open(isPlayer);
     }
 
     private void OnTriggerExit(Collider other)
     {
-        if (!initialized || other.GetComponentInParent<PrototypePlayerMovement>() == null)
-        {
-            return;
-        }
+        if (!initialized) return;
+        var occupant = Occupant(other, out _);
+        if (occupant == null) return;
+        occupants.Remove(occupant);
+        // Enemies that died or left the floor while in the doorway no longer hold it open.
+        occupants.RemoveWhere(o => o == null || !o.gameObject.activeInHierarchy || o is PrototypeEnemy { IsAlive: false });
+        if (occupants.Count == 0) Close();
+    }
 
-        Close();
+    /// <summary>The ranger or a living enemy the collider belongs to, or null.</summary>
+    private static Component Occupant(Collider other, out bool isPlayer)
+    {
+        var player = other.GetComponentInParent<PrototypePlayerMovement>();
+        isPlayer = player != null;
+        if (isPlayer) return player;
+        var enemy = other.GetComponentInParent<PrototypeEnemy>();
+        return enemy != null && enemy.IsAlive ? enemy : null;
     }
 
     /// <summary>Opens the door and keeps it open while an item lies in the doorway.</summary>
     public void OpenAndHold(GameObject blocker)
     {
         heldOpenBy = blocker;
-        if (!IsOpen) Open();
+        if (!IsOpen) Open(true);
     }
 
-    private void Open()
+    private void Open(bool mayAlert)
     {
         IsOpen = true;
         if (doorPanelCollider != null)
@@ -156,7 +165,7 @@ public sealed class PrototypeDoor : MonoBehaviour
             doorPanelCollider.enabled = false;
         }
 
-        if (alertRandom != null && alertRandom.NextDouble() < alertChance)
+        if (mayAlert && alertRandom != null && alertRandom.NextDouble() < alertChance)
         {
             AlertEnemiesInOwnerRoom();
         }

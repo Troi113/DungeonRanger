@@ -22,8 +22,12 @@ public sealed class PrototypeGooFace : MonoBehaviour
     private int sillyIndex;
     private float squeeze = 1f;
 
-    private void Start()
+    private void Start() => BuildLook();
+
+    /// <summary>Builds the face once. Also called by the editor showcase, outside Play mode.</summary>
+    public void BuildLook()
     {
+        if (face != null) return;
         enemy = GetComponent<PrototypeEnemy>();
         baseScale = transform.localScale;
         enemy.Damaged += OnDamaged;
@@ -158,7 +162,7 @@ public sealed class PrototypeGooFace : MonoBehaviour
         part.transform.localPosition = position;
         part.transform.localScale = scale;
         part.GetComponent<Renderer>().sharedMaterial = material;
-        Object.Destroy(part.GetComponent<Collider>());
+        PrototypeShowcase.RemoveObject(part.GetComponent<Collider>());
         return part.transform;
     }
 }
