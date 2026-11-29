@@ -1,9 +1,13 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
 /// A generated door that opens when the ranger or an enemy enters its doorway, and closes
 /// when the last of them leaves.
+/// Hidden doors look like a sewer wall until found: searching (or noticing while walking past)
+/// reveals them with the dust-and-sparkle reveal effect. Until then they never open, enemies do
+/// not path through them, and thrown items and arrows treat them as wall.
 /// Each door has a deterministic alert roll and only alerts enemies in the
 /// room that owns that doorway.
 /// Doors are wooden (PrototypeDoorModel) and burn: fire on either side of the doorway, or a
@@ -32,9 +36,16 @@ public sealed class PrototypeDoor : MonoBehaviour
     private Transform model;
     private Vector3 modelClosedPosition;
     private PrototypeDoorFire fire;
+    // Hidden doors on the active floor (floors that are switched off unregister theirs).
+    private static readonly List<PrototypeDoor> ActiveHidden = new();
+    private static readonly HashSet<long> HiddenEdges = new();
+    private Transform secretWall;
     private float burnStart;
 
     public bool IsBurning { get; private set; }
+    public bool IsHidden { get; private set; }
+    /// <summary>True for a door that was generated hidden (found or not).</summary>
+    public bool WasHidden { get; private set; }
     public bool IsBurnt { get; private set; }
 
     public bool IsOpen { get; private set; }
@@ -69,10 +80,103 @@ public sealed class PrototypeDoor : MonoBehaviour
         }
     }
 
+    /// <summary>True when the edge between two neighbouring cells is a door not yet found (enemies cannot pass).</summary>
+    public static bool IsHiddenEdge(Vector2Int a, Vector2Int b) => HiddenEdges.Count > 0 && HiddenEdges.Contains(PrototypeLevelGenerator.EdgeKey(a, b));
+
+    /// <summary>
+    /// Like PrototypeTrap.SearchAround: each hidden door with a side within `distance` cells
+    /// (Chebyshev) of `center`, and a side on a visible cell, is found with probability `chance`.
+    /// </summary>
+    public static int SearchAround(Vector2Int center, int distance, float chance, System.Func<Vector2Int, bool> isVisible)
+    {
+        var found = 0;
+        for (var i = ActiveHidden.Count - 1; i >= 0; i--)
+        {
+            var door = ActiveHidden[i];
+            var a = door.Cell;
+            var b = door.Cell + door.Direction;
+            var near = Chebyshev(a, center) <= distance || Chebyshev(b, center) <= distance;
+            if (!near || !(isVisible(a) || isVisible(b)) || Random.value >= chance) continue;
+            door.Reveal(true);
+            found++;
+        }
+        return found;
+    }
+
+    private static int Chebyshev(Vector2Int a, Vector2Int b) => Mathf.Max(Mathf.Abs(a.x - b.x), Mathf.Abs(a.y - b.y));
+
+    /// <summary>Turns this door into a secret door: a dressed wall piece stands in the doorway and the door itself is not drawn.</summary>
+    public void Hide()
+    {
+        if (!initialized || IsHidden || IsBurnt) return;
+        IsHidden = WasHidden = true;
+        SetDoorDrawn(false);
+        secretWall = new GameObject("Secret_Wall").transform;
+        secretWall.SetParent(transform, false);
+        var tile = PrototypeLevelGenerator.TileSize;
+        var height = PrototypeLevelGenerator.WallHeight;
+        var thickness = PrototypeLevelGenerator.WallThickness;
+        // Named like the level's walls, so moss, thrown items and arrows treat it as one.
+        var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        cube.name = "Wall_Secret";
+        cube.transform.SetParent(secretWall, false);
+        cube.transform.position = new Vector3(transform.position.x, height * 0.5f, transform.position.z);
+        cube.transform.localScale = Direction.x != 0 ? new Vector3(thickness, height, tile) : new Vector3(tile, height, thickness);
+        cube.GetComponent<Renderer>().sharedMaterial = PrototypeDungeonDressing.StoneMaterial;
+        PrototypeDungeonDressing.DressSecretWall(cube.transform, secretWall);
+        if (isActiveAndEnabled) Register();
+    }
+
+    /// <summary>Found: the wall piece goes and the door appears (with the reveal effect unless restoring a save).</summary>
+    public void Reveal(bool announce)
+    {
+        if (!IsHidden) return;
+        IsHidden = false;
+        Unregister();
+        if (secretWall != null) Destroy(secretWall.gameObject);
+        secretWall = null;
+        SetDoorDrawn(true);
+        if (!announce) return;
+        PrototypeGameLog.Add("You discover a hidden door.");
+        PrototypeTrapRevealEffect.Play(new Vector3(transform.position.x, 0f, transform.position.z), PrototypeLevelGenerator.TileSize * 0.45f);
+    }
+
+    private void SetDoorDrawn(bool drawn)
+    {
+        foreach (var renderer in GetComponentsInChildren<Renderer>(true))
+        {
+            if (renderer.transform == doorPanel) continue; // the panel cube stays invisible (the model draws the door)
+            if (secretWall != null && renderer.transform.IsChildOf(secretWall)) continue;
+            renderer.enabled = drawn;
+        }
+    }
+
+    private void Register()
+    {
+        if (!ActiveHidden.Contains(this)) ActiveHidden.Add(this);
+        HiddenEdges.Add(PrototypeLevelGenerator.EdgeKey(Cell, Cell + Direction));
+    }
+
+    private void Unregister()
+    {
+        ActiveHidden.Remove(this);
+        HiddenEdges.Remove(PrototypeLevelGenerator.EdgeKey(Cell, Cell + Direction));
+    }
+
+    private void OnEnable()
+    {
+        if (IsHidden) Register();
+    }
+
+    private void OnDisable()
+    {
+        if (IsHidden) Unregister();
+    }
+
     /// <summary>Sets the door on fire (fire blobs, a burning ranger). Nothing happens if it is already burning or gone.</summary>
     public void Ignite()
     {
-        if (!initialized || IsBurning || IsBurnt) return;
+        if (!initialized || IsBurning || IsBurnt || IsHidden) return;
         IsBurning = true;
         burnStart = Time.time;
         PrototypeGameLog.Add("A door catches fire!");
@@ -111,7 +215,7 @@ public sealed class PrototypeDoor : MonoBehaviour
 
     private void OnTriggerStay(Collider other)
     {
-        if (!initialized || IsBurnt) return;
+        if (!initialized || IsBurnt || IsHidden) return;
         var statuses = other.GetComponentInParent<PrototypeStatusEffects>();
         if (statuses == null || other.GetComponentInParent<PrototypePlayerMovement>() == null) return;
         // Standing in a burning doorway holds Burning at its full count; a burning ranger lights the door.
@@ -121,7 +225,7 @@ public sealed class PrototypeDoor : MonoBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
-        if (!initialized || IsBurnt) return;
+        if (!initialized || IsBurnt || IsHidden) return;
         var occupant = Occupant(other, out var isPlayer);
         if (occupant == null) return;
         occupants.Add(occupant);
@@ -153,8 +257,10 @@ public sealed class PrototypeDoor : MonoBehaviour
     /// <summary>Opens the door and keeps it open while an item lies in the doorway.</summary>
     public void OpenAndHold(GameObject blocker)
     {
+        if (IsHidden) return;
         heldOpenBy = blocker;
-        if (!IsOpen) Open(true);
+        // An item opening the door never alerts the room.
+        if (!IsOpen) Open(false);
     }
 
     private void Open(bool mayAlert)

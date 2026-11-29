@@ -33,6 +33,10 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
 
     [Tooltip("Chance that a generated rat is an albino rat (Pixel Dungeon uses 1 in 30).")]
     [SerializeField, Range(0f, 1f)] private float albinoRatChance = 1f / 30f;
+    // Share of regular enemies that start awake and wandering (the rest sleep).
+    [SerializeField, Range(0f, 1f)] private float wanderingChance = 0.2f;
+    // Share of doors (outside the starting room, floors 1-4) generated hidden.
+    [SerializeField, Range(0f, 1f)] private float hiddenDoorChance = 0.15f;
 
     private PrototypePlayerMovement player;
     private GameObject floorRoot;
@@ -234,6 +238,22 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
     /// feeling" floor (1 in 10 below floor 1), painted only on plain floor: stairs, doorways,
     /// traps and the chest stay dry. Its own seeded random, so the rest of the floor is unchanged.
     /// </summary>
+    /// <summary>
+    /// Turns some doors into hidden doors (seeded, so a reload hides the same ones). Doors of the
+    /// starting room always stay visible, so the ranger is never walled in at the start.
+    /// </summary>
+    private void HideDoors(PrototypeLevelGenerator.Layout layout, int seed)
+    {
+        var random = new System.Random(seed + 6161);
+        var spawnRoom = RoomContaining(layout, PrototypeLevelGenerator.WorldToGrid(layout.PlayerSpawn));
+        foreach (var door in floorRoot.GetComponentsInChildren<PrototypeDoor>(true))
+        {
+            var roll = random.NextDouble();
+            if (spawnRoom.Contains(door.Cell) || spawnRoom.Contains(door.Cell + door.Direction)) continue;
+            if (roll < hiddenDoorChance) door.Hide();
+        }
+    }
+
     private static void CreateSewerWater(int floorNumber, int seed, PrototypeLevelGenerator.Layout layout, FloorState state)
     {
         var flooded = floorNumber > 1 && new System.Random(seed + 9292).Next(10) == 0;
@@ -272,16 +292,21 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         for (var i = 0; i < state.GeneratedPickups.Length; i++) state.GeneratedPickups[i].GeneratedIndex = i;
         state.Traps = floorRoot.GetComponentsInChildren<PrototypeTrap>(true);
         state.Chest = floorRoot.GetComponentInChildren<PrototypeChest>(true);
+        if (floorNumber < 5) HideDoors(layout, seed);
 
         if (floorNumber < 5) CreateSewerWater(floorNumber, seed, layout, state);
 
         if (floorNumber < 5)
         {
             var mobRandom = new System.Random(seed + 77);
+            // Most enemies start asleep; a few are already wandering.
+            var wanderRandom = new System.Random(seed + 78);
             foreach (var position in layout.EnemySpawns)
             {
                 var data = mobRandom.NextDouble() < albinoRatChance ? PrototypeMobs.AlbinoRat : PrototypeMobs.Rat;
-                state.Enemies.Add(CreateEnemy(position, layout, seed + state.Enemies.Count, false, data));
+                var enemy = CreateEnemy(position, layout, seed + state.Enemies.Count, false, data);
+                if (wanderRandom.NextDouble() < wanderingChance) enemy.WakeUp();
+                state.Enemies.Add(enemy);
             }
         }
         else
@@ -306,14 +331,15 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
                 new[] { PrototypeLevelGenerator.WorldToGrid(layout.PlayerSpawn), PrototypeLevelGenerator.WorldToGrid(layout.ExitSpawn) });
         }
 
+        // Sewer life (presentation only): moss and algae, fireflies and beetles.
+        PrototypeSewerMoss.Create(floorRoot.transform, layout.WalkableCells, seed);
+        PrototypeSewerCritters.Create(floorRoot.transform, layout.RoomBounds, seed);
+
         // Saved changes are applied before fog and the wake director collect their enemies.
         if (saved != null) ApplyFloorSave(state, saved);
 
-        if (floorNumber < 5)
-        {
-            var director = floorRoot.AddComponent<PrototypeEnemyWakeDirector>();
-            director.Initialize(state.Enemies, seed + 500);
-        }
+        // Sleeping enemies wake only when the ranger comes close, hits them, sets off an alarm,
+        // or (sometimes) opens a door into their room; there is no timed waking any more.
         // Pixel Dungeon blobs (gas and fire) live on this floor's grid.
         floorRoot.AddComponent<PrototypeBlobs>().Initialize(layout.WalkableCells, layout.BlockedEdges, floorNumber);
         state.Fog = floorRoot.AddComponent<PrototypeFogOfWar>();
@@ -410,7 +436,10 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
 
         var doors = state.Root != null ? state.Root.GetComponentsInChildren<PrototypeDoor>(true) : System.Array.Empty<PrototypeDoor>();
         for (var i = 0; i < doors.Length; i++)
+        {
             if (doors[i].IsBurnt || doors[i].IsBurning) save.BurntDoors.Add(i);
+            if (doors[i].WasHidden && !doors[i].IsHidden) save.FoundDoors.Add(i);
+        }
 
         for (var i = 0; i < state.Traps.Length; i++)
         {
@@ -510,6 +539,13 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
             var doors = state.Root.GetComponentsInChildren<PrototypeDoor>(true);
             foreach (var index in saved.BurntDoors)
                 if (index >= 0 && index < doors.Length) doors[index].RestoreBurnt();
+        }
+
+        if (saved.FoundDoors != null && saved.FoundDoors.Count > 0 && state.Root != null)
+        {
+            var doors = state.Root.GetComponentsInChildren<PrototypeDoor>(true);
+            foreach (var index in saved.FoundDoors)
+                if (index >= 0 && index < doors.Length) doors[index].Reveal(false);
         }
 
         if (saved.ChestOpened && state.Chest != null) state.Chest.RestoreOpened();

@@ -77,6 +77,8 @@ public sealed class PrototypeFloorSave
     public List<int> ActivatedTraps = new();
     public List<int> RevealedTraps = new();
     public List<int> BurntDoors = new();
+    // Indexes of generated-hidden doors the ranger has found.
+    public List<int> FoundDoors = new();
     public bool ChestOpened;
     public List<int> VisitedCells = new();
     public List<int> MappedCells = new();

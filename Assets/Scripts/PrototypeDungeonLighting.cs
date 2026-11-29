@@ -31,6 +31,9 @@ public sealed class PrototypeDungeonLighting : MonoBehaviour
         {
             sun.intensity = directionalIntensity;
             sun.color = directionalColor;
+            // Pin it as URP's main light; otherwise a brighter directional light (the inventory's
+            // icon stage lights) can take over the whole dungeon's lighting.
+            RenderSettings.sun = sun;
         }
 
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;

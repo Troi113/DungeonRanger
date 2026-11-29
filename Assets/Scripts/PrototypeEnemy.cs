@@ -13,6 +13,8 @@ public sealed class PrototypeEnemy : MonoBehaviour
     [SerializeField] private float patrolSpeed = 6.125f; // 1.75x the original 3.5
     [SerializeField] private float chaseSpeed = 7.875f; // 1.75x the original 4.5
     [SerializeField] private int sightRangeCells = 8;
+    // A sleeping enemy wakes when the ranger comes this close (cells) in clear sight.
+    [SerializeField] private float wakeDistanceCells = 2f;
     [SerializeField] private float repathInterval = 0.35f;
     [SerializeField] private float attackRange = 2.4f;
     [SerializeField] private float attackCooldown = 1.2f;
@@ -156,7 +158,27 @@ public sealed class PrototypeEnemy : MonoBehaviour
         var distanceToPlayer = player.transform.position - transform.position;
         if (playerStatuses == null) playerStatuses = player.GetComponent<PrototypeStatusEffects>();
         var invisible = playerStatuses != null && playerStatuses.Has(PrototypeStatusEffectType.Invisible);
+
+        // Asleep: only the ranger coming close (in clear sight) wakes it here; hits, alarms and
+        // a door the ranger opens into its room wake it elsewhere.
+        if (!IsAwake)
+        {
+            var wakeWorld = wakeDistanceCells * PrototypeLevelGenerator.TileSize;
+            var planar = new Vector3(distanceToPlayer.x, 0f, distanceToPlayer.z);
+            if (invisible || planar.sqrMagnitude > wakeWorld * wakeWorld || !HasClearSight(distanceToPlayer)) return;
+            WakeUp();
+            noticedPlayer = true;
+            lastSeenPlayer = PrototypeLevelGenerator.WorldToGrid(player.transform.position);
+            return;
+        }
+
         var canSeePlayer = !invisible && distanceToPlayer.sqrMagnitude <= sightRangeWorld * sightRangeWorld && HasClearSight(distanceToPlayer);
+        // Goo hunts from the start: it always heads for the ranger (unless invisible).
+        if (isBoss && !invisible && !canSeePlayer)
+        {
+            noticedPlayer = true;
+            lastSeenPlayer = PrototypeLevelGenerator.WorldToGrid(player.transform.position);
+        }
 
         if (canSeePlayer)
         {
@@ -184,14 +206,11 @@ public sealed class PrototypeEnemy : MonoBehaviour
             return;
         }
 
-        // Sleeping enemies wait for the staggered wake director, a hit, or
-        // direct sight of the player. Randomly awakened enemies patrol until
-        // they notice the player; waking alone does not reveal the player.
-        if (!IsAwake) return;
-
+        // Awake enemies patrol until they notice the player; waking alone does not reveal the player.
         if (noticedPlayer)
         {
-            if (Time.time >= nextRepathTime && pathIndex >= path.Count)
+            // Goo's target moves, so it re-plans on the usual interval rather than at path end.
+            if (Time.time >= nextRepathTime && (pathIndex >= path.Count || isBoss))
             {
                 RebuildPath(PrototypeLevelGenerator.WorldToGrid(transform.position), lastSeenPlayer);
                 nextRepathTime = Time.time + repathInterval;
@@ -460,7 +479,8 @@ public sealed class PrototypeEnemy : MonoBehaviour
             {
                 var next = current + direction;
                 if (!walkableLookup.Contains(next) || cameFrom.ContainsKey(next) ||
-                    blockedEdges.Contains(PrototypeLevelGenerator.EdgeKey(current, next)))
+                    blockedEdges.Contains(PrototypeLevelGenerator.EdgeKey(current, next)) ||
+                    PrototypeDoor.IsHiddenEdge(current, next))
                 {
                     continue;
                 }

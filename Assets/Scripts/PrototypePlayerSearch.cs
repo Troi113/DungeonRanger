@@ -47,15 +47,17 @@ public sealed class PrototypePlayerSearch : MonoBehaviour
         }
 
         lastCell = cell;
-        if (PrototypeTrap.SearchAround(cell, passiveDistanceCells, awareness, isVisible) > 0)
-            Show("You noticed something.");
+        var noticed = PrototypeTrap.SearchAround(cell, passiveDistanceCells, awareness, isVisible)
+                      + PrototypeDoor.SearchAround(cell, passiveDistanceCells, awareness, isVisible);
+        if (noticed > 0) Show("You noticed something.");
     }
 
     /// <summary>A deliberate search: always finds hidden traps in range.</summary>
     public void Search()
     {
         var cell = PrototypeLevelGenerator.WorldToGrid(transform.position);
-        var found = PrototypeTrap.SearchAround(cell, searchDistanceCells, 1f, isVisible);
+        var found = PrototypeTrap.SearchAround(cell, searchDistanceCells, 1f, isVisible)
+                    + PrototypeDoor.SearchAround(cell, searchDistanceCells, 1f, isVisible);
         Show(found > 0 ? "You noticed something." : "You search but find nothing.");
     }
 

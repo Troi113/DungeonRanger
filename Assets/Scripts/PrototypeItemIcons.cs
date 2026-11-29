@@ -20,6 +20,9 @@ public sealed class PrototypeItemIcons : MonoBehaviour
     private static readonly List<Renderer> RendererBuffer = new();
 
     private Camera stageCamera;
+    // Switched on only while an icon renders, so they never light (or become the main light of) the dungeon.
+    private Light keyLight;
+    private Light fillLight;
     private RenderTexture target;
     private Material blockMaterial;
 
@@ -66,12 +69,16 @@ public sealed class PrototypeItemIcons : MonoBehaviour
         key.type = LightType.Directional;
         key.intensity = 1.6f;
         key.cullingMask = 1 << Layer;
+        key.enabled = false;
+        keyLight = key;
         var fill = new GameObject("Icon_Fill_Light").AddComponent<Light>();
         fill.transform.SetParent(transform, false);
         fill.transform.rotation = Quaternion.Euler(10f, 150f, 0f);
         fill.type = LightType.Directional;
         fill.intensity = 0.6f;
         fill.cullingMask = 1 << Layer;
+        fill.enabled = false;
+        fillLight = fill;
     }
 
     private void LateUpdate()
@@ -115,7 +122,14 @@ public sealed class PrototypeItemIcons : MonoBehaviour
         stageCamera.transform.rotation = Quaternion.identity;
         stageCamera.orthographicSize = Mathf.Max(bounds.extents.x, bounds.extents.y) * 1.12f + 0.01f;
 
+        // The dungeon's sun is switched off meanwhile so it does not tint the icon.
+        var sun = RenderSettings.sun;
+        var sunWasOn = sun != null && sun.enabled;
+        if (sunWasOn) sun.enabled = false;
+        keyLight.enabled = fillLight.enabled = true;
         stageCamera.Render();
+        keyLight.enabled = fillLight.enabled = false;
+        if (sunWasOn) sun.enabled = true;
         var previous = RenderTexture.active;
         RenderTexture.active = target;
         var read = new Texture2D(Size, Size, TextureFormat.RGBA32, false, false);

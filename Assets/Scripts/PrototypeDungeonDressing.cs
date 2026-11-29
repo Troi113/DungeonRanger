@@ -73,6 +73,16 @@ public static class PrototypeDungeonDressing
         piece.position = new Vector3(floor.position.x - center.x, top - reference.max.y * scale, floor.position.z - center.z);
     }
 
+    /// <summary>Dresses a hidden door's stand-in wall cube like the level's walls (never with a torch).</summary>
+    public static void DressSecretWall(Transform wall, Transform parent)
+    {
+        if (PrototypeKayKit.Prefab(Folder + "wall") == null) return;
+        var position = wall.position;
+        var random = new System.Random(Mathf.RoundToInt(position.x * 31f + position.z * 17f));
+        // No floor cells given, so no torch is mounted on it.
+        DressWall(wall, parent, StoneMaterial, random, new HashSet<Vector2Int>());
+    }
+
     private static void DressWall(Transform wall, Transform parent, Material material, System.Random random, HashSet<Vector2Int> floorCells)
     {
         var path = Folder + WallPieces[Pick(WallWeights, random)];

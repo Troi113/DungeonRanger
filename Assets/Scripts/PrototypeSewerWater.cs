@@ -9,8 +9,9 @@ using UnityEngine;
 /// stairs and traps stay dry). PD uses fill 0.45 on sewer floors and 0.60 on a "water
 /// feeling" floor (1 in 10 below floor 1). Standing in water puts out Burning at once; Goo
 /// heals in it.
-/// Presentation: one merged, see-through, slightly green surface just above the floor (no
-/// seams between cells), with slow scrolling ripples. The fog of war still covers unseen water.
+/// Presentation: a see-through, slightly green surface just above the floor with slow scrolling
+/// ripples and a soft, rounded shoreline (stacked fading layers, see BuildSurface), dotted with
+/// lily pads and a few flowers (PrototypeSewerLilies). The fog of war still covers unseen water.
 /// The active floor's water is registered while its floor object is enabled.
 /// </summary>
 public sealed class PrototypeSewerWater : MonoBehaviour
@@ -26,6 +27,9 @@ public sealed class PrototypeSewerWater : MonoBehaviour
     private static readonly Vector2 RippleSpeed = new(0.018f, 0.011f);
     private readonly HashSet<Vector2Int> cells = new();
 
+    /// <summary>True if this floor's water covers the cell.</summary>
+    public bool HasWater(Vector2Int cell) => cells.Contains(cell);
+
     public static bool IsWater(Vector3 worldPosition) =>
         active != null && active.cells.Contains(PrototypeLevelGenerator.WorldToGrid(worldPosition));
 
@@ -38,7 +42,7 @@ public sealed class PrototypeSewerWater : MonoBehaviour
         var walkableSet = new HashSet<Vector2Int>(walkable);
         foreach (var cell in keepDry) wet.Remove(cell);
         foreach (var cell in wet) if (walkableSet.Contains(cell)) water.cells.Add(cell);
-        water.BuildSurface(floorRoot);
+        water.BuildSurface(floorRoot, seed);
         active = water;
         return water;
     }
@@ -80,26 +84,97 @@ public sealed class PrototypeSewerWater : MonoBehaviour
         return result;
     }
 
-    /// <summary>One mesh of quads for all wet cells, so neighbouring cells read as one pool.</summary>
-    private void BuildSurface(Transform floorRoot)
+    // Soft, rounded shoreline: the water is drawn as a few stacked see-through layers, each the
+    // outline of the pools at a different level of a smoothed wetness field, so the edge fades out
+    // over about half a cell instead of stopping at square cell borders.
+    private const int Subdivisions = 4;
+    // Outline level and opacity per layer; the innermost layer is the pool itself. Inside a pool all
+    // three overlap (about 60% opaque, as before); towards the shore only the outer, fainter ones remain.
+    private static readonly float[] LayerLevels = { 0.5f, 0.33f, 0.18f };
+    private static readonly float[] LayerAlpha = { 0.45f, 0.18f, 0.12f };
+    private static Material[] layerMaterials;
+
+    /// <summary>Stacked layer meshes outlining the pools with smooth, rounded edges.</summary>
+    private void BuildSurface(Transform floorRoot, int seed)
     {
         if (cells.Count == 0) return;
-        var half = PrototypeLevelGenerator.TileSize * 0.5f;
-        var vertices = new List<Vector3>(cells.Count * 4);
-        var uvs = new List<Vector2>(cells.Count * 4);
-        var triangles = new List<int>(cells.Count * 6);
+        int minX = int.MaxValue, minY = int.MaxValue, maxX = int.MinValue, maxY = int.MinValue;
         foreach (var cell in cells)
         {
-            var c = PrototypeLevelGenerator.GridToWorld(cell, SurfaceHeight);
-            var start = vertices.Count;
-            vertices.Add(new Vector3(c.x - half, c.y, c.z - half));
-            vertices.Add(new Vector3(c.x - half, c.y, c.z + half));
-            vertices.Add(new Vector3(c.x + half, c.y, c.z + half));
-            vertices.Add(new Vector3(c.x + half, c.y, c.z - half));
-            // World-space UVs so the ripple pattern runs across cells without seams.
-            for (var i = start; i < start + 4; i++) uvs.Add(new Vector2(vertices[i].x, vertices[i].z) * 0.08f);
-            triangles.AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
+            minX = Mathf.Min(minX, cell.x); maxX = Mathf.Max(maxX, cell.x);
+            minY = Mathf.Min(minY, cell.y); maxY = Mathf.Max(maxY, cell.y);
         }
+        // Smoothed wetness per cell (half its own, half its 4 neighbours), with a 2-cell dry border.
+        minX -= 2; minY -= 2; maxX += 2; maxY += 2;
+        var w = maxX - minX + 1;
+        var h = maxY - minY + 1;
+        var wet = new float[w * h];
+        for (var y = 1; y < h - 1; y++)
+        for (var x = 1; x < w - 1; x++)
+        {
+            float Wet(int dx, int dy) => cells.Contains(new Vector2Int(minX + x + dx, minY + y + dy)) ? 1f : 0f;
+            wet[x + y * w] = Wet(0, 0) * 0.5f + (Wet(1, 0) + Wet(-1, 0) + Wet(0, 1) + Wet(0, -1)) * 0.125f;
+        }
+
+        // Sample the field on a finer grid (cell centres are whole numbers) by bilinear interpolation.
+        var sw = (w - 1) * Subdivisions + 1;
+        var sh = (h - 1) * Subdivisions + 1;
+        var field = new float[sw * sh];
+        for (var y = 0; y < sh; y++)
+        for (var x = 0; x < sw; x++)
+        {
+            var gx = (float)x / Subdivisions;
+            var gy = (float)y / Subdivisions;
+            int x0 = Mathf.Min((int)gx, w - 2), y0 = Mathf.Min((int)gy, h - 2);
+            float fx = gx - x0, fy = gy - y0;
+            var bottom = Mathf.Lerp(wet[x0 + y0 * w], wet[x0 + 1 + y0 * w], fx);
+            var top = Mathf.Lerp(wet[x0 + (y0 + 1) * w], wet[x0 + 1 + (y0 + 1) * w], fx);
+            field[x + y * sw] = Mathf.Lerp(bottom, top, fy);
+        }
+
+        var origin = PrototypeLevelGenerator.GridToWorld(new Vector2Int(minX, minY), 0f);
+        var step = PrototypeLevelGenerator.TileSize / Subdivisions;
+        var materials = LayerMaterials();
+        for (var layer = 0; layer < LayerLevels.Length; layer++)
+        {
+            var mesh = Outline(field, sw, sh, LayerLevels[layer], origin, step, SurfaceHeight + layer * 0.004f);
+            var surface = new GameObject(layer == 0 ? "Level_Water" : $"Level_Water_Edge_{layer}");
+            surface.transform.SetParent(floorRoot, true);
+            surface.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            surface.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = surface.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = materials[layer];
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+        PrototypeSewerLilies.Create(floorRoot, field, sw, sh, origin, step, SurfaceHeight + 0.02f, seed);
+    }
+
+    /// <summary>Filled marching squares: the area where the field is at least `level`, with straight runs between interpolated edge points.</summary>
+    private static Mesh Outline(float[] field, int sw, int sh, float level, Vector3 origin, float step, float height)
+    {
+        var vertices = new List<Vector3>();
+        var triangles = new List<int>();
+        var polygon = new List<Vector3>(8);
+        for (var y = 0; y < sh - 1; y++)
+        for (var x = 0; x < sw - 1; x++)
+        {
+            // Corners counter-clockwise from bottom-left.
+            float v0 = field[x + y * sw], v1 = field[x + 1 + y * sw], v2 = field[x + 1 + (y + 1) * sw], v3 = field[x + (y + 1) * sw];
+            if (v0 < level && v1 < level && v2 < level && v3 < level) continue;
+            polygon.Clear();
+            Corner(polygon, v0, v1, x, y, x + 1, y, level, origin, step, height);
+            Corner(polygon, v1, v2, x + 1, y, x + 1, y + 1, level, origin, step, height);
+            Corner(polygon, v2, v3, x + 1, y + 1, x, y + 1, level, origin, step, height);
+            Corner(polygon, v3, v0, x, y + 1, x, y, level, origin, step, height);
+            if (polygon.Count < 3) continue;
+            var start = vertices.Count;
+            vertices.AddRange(polygon);
+            // Fan; the corners run counter-clockwise seen from above, so reverse them to face up.
+            for (var i = 1; i < polygon.Count - 1; i++) triangles.AddRange(new[] { start, start + i + 1, start + i });
+        }
+        var uvs = new List<Vector2>(vertices.Count);
+        // World-space UVs so the ripple pattern runs across the whole floor without seams.
+        foreach (var v in vertices) uvs.Add(new Vector2(v.x, v.z) * 0.08f);
         var mesh = new Mesh { name = "Sewer Water", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
         mesh.SetVertices(vertices);
         mesh.SetUVs(0, uvs);
@@ -107,23 +182,48 @@ public sealed class PrototypeSewerWater : MonoBehaviour
         mesh.RecalculateNormals();
         mesh.RecalculateTangents();
         mesh.RecalculateBounds();
+        return mesh;
+    }
 
-        var surface = new GameObject("Level_Water");
-        surface.transform.SetParent(floorRoot, true);
-        surface.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
-        surface.AddComponent<MeshFilter>().sharedMesh = mesh;
-        var renderer = surface.AddComponent<MeshRenderer>();
-        renderer.sharedMaterial = Material();
-        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+    /// <summary>Adds corner a if it is inside, then the crossing point on edge a-b if the edge crosses the level.</summary>
+    private static void Corner(List<Vector3> polygon, float a, float b, int ax, int ay, int bx, int by, float level,
+        Vector3 origin, float step, float height)
+    {
+        var insideA = a >= level;
+        if (insideA) polygon.Add(origin + new Vector3(ax * step, height, ay * step));
+        if (insideA == (b >= level)) return;
+        var t = (level - a) / (b - a);
+        polygon.Add(origin + new Vector3(Mathf.Lerp(ax, bx, t) * step, height, Mathf.Lerp(ay, by, t) * step));
+    }
+
+    private static Material[] LayerMaterials()
+    {
+        if (layerMaterials != null) return layerMaterials;
+        var baseMaterial = Material();
+        var tint = baseMaterial.GetColor("_BaseColor");
+        layerMaterials = new Material[LayerAlpha.Length];
+        for (var i = 0; i < LayerAlpha.Length; i++)
+        {
+            var material = i == 0 ? baseMaterial : new Material(baseMaterial) { name = $"Sewer Water Edge {i}" };
+            var color = tint;
+            color.a = LayerAlpha[i];
+            material.SetColor("_BaseColor", color);
+            material.color = color;
+            layerMaterials[i] = material;
+        }
+        return layerMaterials;
     }
 
     private void Update()
     {
         // Slow drifting ripples (one shared material; only the active floor's water animates it).
-        if (active != this || sharedMaterial == null) return;
+        if (active != this || layerMaterials == null) return;
         var offset = RippleSpeed * Time.time;
-        sharedMaterial.SetTextureOffset("_BaseMap", offset);
-        sharedMaterial.mainTextureOffset = offset;
+        foreach (var material in layerMaterials)
+        {
+            material.SetTextureOffset("_BaseMap", offset);
+            material.mainTextureOffset = offset;
+        }
     }
 
     /// <summary>See-through, slightly green, glossy water with a soft ripple base map and normal map.</summary>

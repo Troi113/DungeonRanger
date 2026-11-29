@@ -135,9 +135,10 @@ public sealed class PrototypeThrownItem : MonoBehaviour
             Land(new Vector3(hit.point.x, 0f, hit.point.z));
             return;
         }
-        if (hit.collider.name == "Door_Panel")
+        var hitDoor = hit.collider.GetComponentInParent<PrototypeDoor>();
+        if (hit.collider.name == "Door_Panel" && (hitDoor == null || !hitDoor.IsHidden))
         {
-            var door = hit.collider.GetComponentInParent<PrototypeDoor>();
+            var door = hitDoor;
             var doorPosition = door != null ? door.transform.position : hit.point;
             var pickup = Land(new Vector3(doorPosition.x, 0f, doorPosition.z));
             if (door != null && pickup != null) door.OpenAndHold(pickup.gameObject);
