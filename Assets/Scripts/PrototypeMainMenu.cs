@@ -23,7 +23,7 @@ public sealed class PrototypeMainMenu : MonoBehaviour
         new GameObject("MainMenuUI").AddComponent<PrototypeMainMenu>();
     }
 
-    private enum MenuView { Main, GamesInProgress, ConfirmDelete, Leaderboards, Settings }
+    private enum MenuView { Main, GamesInProgress, ConfirmDelete, Leaderboards, Settings, HowToPlay }
 
     private MenuView view = MenuView.Main;
     private readonly PrototypeSaveData[] savedGames = new PrototypeSaveData[PrototypeSaveSystem.SlotCount];
@@ -47,6 +47,7 @@ public sealed class PrototypeMainMenu : MonoBehaviour
             case MenuView.ConfirmDelete: DrawConfirmDelete(); break;
             case MenuView.Leaderboards: DrawLeaderboards(); break;
             case MenuView.Settings: DrawSettings(); break;
+            case MenuView.HowToPlay: PrototypeHowToPlay.Draw(() => Open(MenuView.Main)); break;
         }
     }
 
@@ -62,7 +63,7 @@ public sealed class PrototypeMainMenu : MonoBehaviour
     private void DrawMain()
     {
         const float width = 440f;
-        const float height = 530f;
+        const float height = 580f;
         var x = (PrototypeUITheme.Width - width) * 0.5f;
         var y = (PrototypeUITheme.Height - height) * 0.5f;
         PrototypeUITheme.DrawPanel(new Rect(x, y, width, height));
@@ -78,9 +79,10 @@ public sealed class PrototypeMainMenu : MonoBehaviour
             LoadSlots();
             Open(MenuView.GamesInProgress);
         }
-        if (PrototypeUITheme.Button(new Rect(x + 70f, y + 256f, width - 140f, 48f), "Leaderboards")) Open(MenuView.Leaderboards);
-        if (PrototypeUITheme.Button(new Rect(x + 70f, y + 314f, width - 140f, 48f), "Settings")) Open(MenuView.Settings);
-        if (PrototypeUITheme.ImageButton(new Rect(x + width * 0.5f - 96f, y + 380f, 192f, 96f), PrototypeUITheme.MenuButton(13)))
+        if (PrototypeUITheme.Button(new Rect(x + 70f, y + 256f, width - 140f, 48f), "How to Play")) Open(MenuView.HowToPlay);
+        if (PrototypeUITheme.Button(new Rect(x + 70f, y + 314f, width - 140f, 48f), "Leaderboards")) Open(MenuView.Leaderboards);
+        if (PrototypeUITheme.Button(new Rect(x + 70f, y + 372f, width - 140f, 48f), "Settings")) Open(MenuView.Settings);
+        if (PrototypeUITheme.ImageButton(new Rect(x + width * 0.5f - 96f, y + 436f, 192f, 96f), PrototypeUITheme.MenuButton(13)))
             Application.Quit();
     }
 
@@ -184,16 +186,15 @@ public sealed class PrototypeMainMenu : MonoBehaviour
 
     private void DrawSettings()
     {
-        var panel = Panel(460f, 330f, "Settings", PrototypeUITheme.Icon(1, 3));
+        var panel = Panel(460f, 380f, "Settings", PrototypeUITheme.Icon(1, 3));
         var x = panel.x + 40f;
         var width = panel.width - 80f;
-        PrototypeUITheme.Label(new Rect(x, panel.y + 80f, width, 26f), $"Volume  {Mathf.RoundToInt(PrototypeSettings.Volume * 100f)}%", 16, PrototypeUITheme.Parchment, TextAnchor.MiddleLeft, true);
-        var volume = GUI.HorizontalSlider(new Rect(x, panel.y + 114f, width, 20f), PrototypeSettings.Volume, 0f, 1f);
-        if (Application.isPlaying && !Mathf.Approximately(volume, PrototypeSettings.Volume)) PrototypeSettings.SetVolume(volume);
+        PrototypeSettingsUI.SoundSlider(x, panel.y + 80f, width);
         if (PrototypeUITheme.Button(new Rect(x, panel.y + 152f, width, 46f), PrototypeSettings.Fullscreen ? "Fullscreen: On" : "Fullscreen: Off")
             && Application.isPlaying)
             PrototypeSettings.SetFullscreen(!PrototypeSettings.Fullscreen);
-        if (PrototypeUITheme.Button(new Rect(x, panel.y + 250f, width, 46f), "Back")) Open(MenuView.Main);
+        PrototypeSettingsUI.ScreenShakeButton(new Rect(x, panel.y + 210f, width, 46f));
+        if (PrototypeUITheme.Button(new Rect(x, panel.y + 300f, width, 46f), "Back")) Open(MenuView.Main);
     }
 
     private static void StartNewGame(int slot)

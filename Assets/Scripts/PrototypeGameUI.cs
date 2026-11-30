@@ -73,6 +73,7 @@ public sealed class PrototypeGameUI : MonoBehaviour
     private const int CombatLogLines = 12;
     private int combatLogKeyCount;
     private bool showCombatLog;
+    private bool pauseHowToPlay;
 
     private void HandleCombatLogToggle(Keyboard keyboard)
     {
@@ -130,6 +131,8 @@ public sealed class PrototypeGameUI : MonoBehaviour
                 itemActionsOpen = false;
                 inventoryMessage = null;
             }
+            else if (IsPauseMenuOpen && pauseHowToPlay)
+                pauseHowToPlay = false;
             else if (IsPauseMenuOpen)
                 ResumeGame();
             else if (IsInventoryOpen)
@@ -144,6 +147,7 @@ public sealed class PrototypeGameUI : MonoBehaviour
                 IsInventoryOpen = false;
                 itemActionsOpen = false;
                 IsPauseMenuOpen = true;
+                pauseHowToPlay = false;
                 PrototypeSfx.MenuOpen();
                 ApplyPause();
             }
@@ -467,17 +471,27 @@ public sealed class PrototypeGameUI : MonoBehaviour
     private void DrawPauseMenu()
     {
         PrototypeUITheme.Fill(new Rect(0f, 0f, PrototypeUITheme.Width, PrototypeUITheme.Height), new Color(0f, 0f, 0f, 0.55f));
+        if (pauseHowToPlay)
+        {
+            PrototypeHowToPlay.Draw(() => pauseHowToPlay = false);
+            return;
+        }
         const float width = 340f;
-        const float height = 332f;
+        const float height = 462f;
         var x = (PrototypeUITheme.Width - width) * 0.5f;
         var y = (PrototypeUITheme.Height - height) * 0.5f;
         PrototypeUITheme.DrawPanel(new Rect(x, y, width, height));
         PrototypeUITheme.DrawIcon(new Rect(x + width * 0.5f - 24f, y + 22f, 48f, 48f), PrototypeUITheme.Pause);
         PrototypeUITheme.Label(new Rect(x, y + 74f, width, 36f), "Paused", 26, PrototypeUITheme.Gold, TextAnchor.MiddleCenter, true);
         if (PrototypeUITheme.Button(new Rect(x + 40f, y + 124f, width - 80f, 48f), "Continue")) ResumeGame();
-        if (PrototypeUITheme.Button(new Rect(x + 40f, y + 186f, width - 80f, 48f), PrototypeSettings.ScreenShake ? "Screen Shake: On" : "Screen Shake: Off"))
-            PrototypeSettings.SetScreenShake(!PrototypeSettings.ScreenShake);
-        if (PrototypeUITheme.Button(new Rect(x + 40f, y + 248f, width - 80f, 48f), "Quit to Main Menu"))
+        if (PrototypeUITheme.Button(new Rect(x + 40f, y + 186f, width - 80f, 48f), "How to Play"))
+        {
+            pauseHowToPlay = true;
+            PrototypeSfx.MenuOpen();
+        }
+        PrototypeSettingsUI.SoundSlider(x + 40f, y + 246f, width - 80f);
+        PrototypeSettingsUI.ScreenShakeButton(new Rect(x + 40f, y + 316f, width - 80f, 48f));
+        if (PrototypeUITheme.Button(new Rect(x + 40f, y + 378f, width - 80f, 48f), "Quit to Main Menu"))
         {
             // Quitting keeps the run as a game in progress (a finished run is deleted instead).
             if (run != null) run.SaveRun();

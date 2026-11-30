@@ -18,6 +18,11 @@ using UnityEngine.Rendering.Universal;
 /// A full-screen overlay (Resources/Shaders/FogOfWarOverlay) projects the texture onto the
 /// scene by world X/Z using the depth texture, so tall things (walls, rocks) are covered by
 /// their own cell's fog. The camera background is black.
+/// Hidden doors: the soft fog fades over a whole cell past a wall, which would show the start
+/// of the corridor behind a hidden door. So the cells just past each undiscovered hidden door
+/// (unless already known) also go into a hard mask, one pixel per cell, point sampled: pitch
+/// black right up to the wall's far face (the shader keeps half a wall's thickness clear so
+/// the secret wall itself looks like any other wall).
 /// </summary>
 public sealed class PrototypeFogOfWar : MonoBehaviour
 {
@@ -57,6 +62,7 @@ public sealed class PrototypeFogOfWar : MonoBehaviour
     private readonly HashSet<Vector2Int> mappedCells = new();
     private readonly List<RectInt> rooms = new();
     private readonly Dictionary<DoorEdge, PrototypeDoor> doors = new();
+    private readonly List<PrototypeDoor> doorList = new();
     private readonly List<PrototypeEnemy> enemies = new();
     private float nextRefreshTime;
 
@@ -68,6 +74,8 @@ public sealed class PrototypeFogOfWar : MonoBehaviour
     private bool[] mappedGrown;
     private Color32[] pixels;
     private Texture2D fogTexture;
+    private byte[] maskPixels;
+    private Texture2D maskTexture;
     private Material overlayMaterial;
     private Mesh overlayMesh;
 
@@ -99,6 +107,7 @@ public sealed class PrototypeFogOfWar : MonoBehaviour
             var reverseEdge = new DoorEdge(door.Cell + door.Direction, -door.Direction);
             doors[edge] = door;
             doors[reverseEdge] = door;
+            doorList.Add(door);
         }
 
         BuildOverlay(levelRoot);
@@ -164,6 +173,14 @@ public sealed class PrototypeFogOfWar : MonoBehaviour
             wrapMode = TextureWrapMode.Clamp
         };
 
+        maskPixels = new byte[cellCount];
+        maskTexture = new Texture2D(gridSize.x, gridSize.y, TextureFormat.R8, false, true)
+        {
+            name = "Fog Of War Hidden Door Mask",
+            filterMode = FilterMode.Point,
+            wrapMode = TextureWrapMode.Clamp
+        };
+
         var shader = Resources.Load<Shader>("Shaders/FogOfWarOverlay");
         if (shader == null)
         {
@@ -175,7 +192,10 @@ public sealed class PrototypeFogOfWar : MonoBehaviour
         // Corner pixel 0 is the lower-left corner of the grid's first cell.
         var tile = PrototypeLevelGenerator.TileSize;
         var corner = PrototypeLevelGenerator.GridToWorld(gridOrigin, 0f) - new Vector3(tile, 0f, tile) * 0.5f;
-        overlayMaterial.SetVector("_FogGrid", new Vector4(corner.x, corner.z, 1f / tile, 0f));
+        overlayMaterial.SetTexture("_FogMask", maskTexture);
+        // w: how far (in cells) the mask stays clear past an unmasked cell: half a wall plus a little.
+        var maskInset = (PrototypeLevelGenerator.WallThickness * 0.5f + 0.05f) / tile;
+        overlayMaterial.SetVector("_FogGrid", new Vector4(corner.x, corner.z, 1f / tile, maskInset));
 
         // Three vertices; the shader places them as a full-screen triangle. Huge bounds so it is never culled.
         overlayMesh = new Mesh { name = "Fog Of War Overlay" };
@@ -271,6 +291,37 @@ public sealed class PrototypeFogOfWar : MonoBehaviour
         }
         fogTexture.SetPixels32(pixels);
         fogTexture.Apply(false, false);
+        DrawHiddenDoorMask();
+    }
+
+    /// <summary>Hard black for the unknown cells just past each undiscovered hidden door (and the two beside them).</summary>
+    private void DrawHiddenDoorMask()
+    {
+        if (maskTexture == null) return;
+        Array.Clear(maskPixels, 0, maskPixels.Length);
+        foreach (var door in doorList)
+        {
+            if (door == null || !door.IsHidden) continue;
+            var across = new Vector2Int(Mathf.Abs(door.Direction.y), Mathf.Abs(door.Direction.x));
+            for (var side = 0; side < 2; side++)
+            {
+                var far = side == 0 ? door.Cell + door.Direction : door.Cell;
+                if (IsCellKnown(far)) continue;
+                MaskCell(far);
+                MaskCell(far + across);
+                MaskCell(far - across);
+            }
+        }
+        maskTexture.LoadRawTextureData(maskPixels);
+        maskTexture.Apply(false, false);
+    }
+
+    private void MaskCell(Vector2Int cell)
+    {
+        if (IsCellKnown(cell)) return;
+        var x = cell.x - gridOrigin.x;
+        var y = cell.y - gridOrigin.y;
+        if (x >= 0 && y >= 0 && x < gridSize.x && y < gridSize.y) maskPixels[x + y * gridSize.x] = 255;
     }
 
     private bool AllFour(bool[] grid, int x, int y)
@@ -301,6 +352,7 @@ public sealed class PrototypeFogOfWar : MonoBehaviour
     private void OnDestroy()
     {
         if (fogTexture != null) Destroy(fogTexture);
+        if (maskTexture != null) Destroy(maskTexture);
         if (overlayMaterial != null) Destroy(overlayMaterial);
         if (overlayMesh != null) Destroy(overlayMesh);
     }

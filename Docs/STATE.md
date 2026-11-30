@@ -182,9 +182,11 @@ Current prototype movement speed is 8 Unity world units per second.
 | `Space` | Pick up a nearby item, open a chest while facing it with a key, or travel using stairs |
 | `O` | Open/close the talent screen (W/S choose, J spend a point, Esc close) |
 | Hold `Space` | Standing still with nothing to interact with, hold 1.5 s to search: reveals visible hidden traps within 6 tiles |
-| `L` | Reserved for a future inventory/quick-slot action. Do not implement until defined. |
+| `L` | Zap the readied wand straight ahead |
 
 Auto-targeting is intentionally deferred. Bow shots travel straight.
+
+Menus: the title screen has How to Play (`PrototypeHowToPlay`: controls and short notes on how the game works), Leaderboards and Settings. Settings (title screen) has Sound volume (all audio), Fullscreen and Screen Shake; the pause menu has How to Play (Esc or Back returns to the pause menu), Sound volume and Screen Shake (`PrototypeSettingsUI` draws the shared controls).
 
 ## Touch-ups (feel and presentation)
 
