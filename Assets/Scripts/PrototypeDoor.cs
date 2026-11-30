@@ -124,6 +124,7 @@ public sealed class PrototypeDoor : MonoBehaviour
         if (padlocks != null) Destroy(padlocks);
         padlocks = null;
         if (TryGetComponent<PrototypeDoorLock>(out var doorLock)) Destroy(doorLock);
+        AdmitThoseInDoorway();
         if (!announce) return;
         PrototypeGameLog.Add("You unlock the door with a silver key.");
         PrototypeGameFeel.Sparks(transform.position + Vector3.up * 1.2f, PrototypeItemCatalog.KeyColor(PrototypeKeyType.Silver), 14);
@@ -291,6 +292,19 @@ public sealed class PrototypeDoor : MonoBehaviour
         occupants.Add(occupant);
         // Only the ranger opening a door can alert the room behind it.
         if (!IsOpen) Open(isPlayer);
+    }
+
+    /// <summary>
+    /// The ranger usually unlocks the door standing in its doorway, where the trigger's enter
+    /// event already fired (and was ignored) while it was locked: let them in now.
+    /// </summary>
+    private void AdmitThoseInDoorway()
+    {
+        if (!TryGetComponent<BoxCollider>(out var trigger) || !trigger.isTrigger) return;
+        var center = transform.TransformPoint(trigger.center);
+        var halfSize = Vector3.Scale(trigger.size, transform.lossyScale) * 0.5f;
+        foreach (var other in Physics.OverlapBox(center, halfSize, transform.rotation, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            OnTriggerEnter(other);
     }
 
     private void OnTriggerExit(Collider other)

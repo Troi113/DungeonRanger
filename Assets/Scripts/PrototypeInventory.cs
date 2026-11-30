@@ -32,7 +32,7 @@ public sealed class PrototypeInventoryItem
 
 /// <summary>
 /// Twenty total slots, including the four equipment slots.
-/// Slots 0-3 are weapon, armor, artifact/ring A, and artifact/ring B.
+/// Slots 0-3 are weapon, armor, ring/wand A, and ring/wand B.
 /// </summary>
 public sealed class PrototypeInventory : MonoBehaviour
 {
@@ -140,6 +140,9 @@ public sealed class PrototypeInventory : MonoBehaviour
 
     private static bool CanEquip(PrototypeInventoryItem item, PrototypeEquipmentSlot target)
     {
+        // Wands go in the ring/wand slots (older saves stored them as unequippable).
+        if (PrototypeWands.IsWand(item.ItemId))
+            return target == PrototypeEquipmentSlot.ArtifactOrRingA || target == PrototypeEquipmentSlot.ArtifactOrRingB;
         if (item.EquipmentSlot == PrototypeEquipmentSlot.ArtifactOrRingA ||
             item.EquipmentSlot == PrototypeEquipmentSlot.ArtifactOrRingB)
             return target == PrototypeEquipmentSlot.ArtifactOrRingA || target == PrototypeEquipmentSlot.ArtifactOrRingB;

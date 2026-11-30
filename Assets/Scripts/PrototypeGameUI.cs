@@ -13,8 +13,8 @@ public sealed class PrototypeGameUI : MonoBehaviour
     {
         "Weapon",
         "Armor",
-        "Artifact/Ring",
-        "Artifact/Ring"
+        "Ring/Wand",
+        "Ring/Wand"
     };
 
     private PrototypePlayerStats stats;
@@ -637,7 +637,7 @@ public sealed class PrototypeGameUI : MonoBehaviour
         return false;
     }
 
-    private enum ItemAction { Unequip, Consume, Drink, Eat, Read, Equip, EquipRingA, EquipRingB, Ready, Drop, Throw }
+    private enum ItemAction { Unequip, Consume, Drink, Eat, Read, Equip, EquipRingA, EquipRingB, Drop, Throw }
 
     private readonly System.Collections.Generic.List<ItemAction> actionBuffer = new();
 
@@ -650,8 +650,7 @@ public sealed class PrototypeGameUI : MonoBehaviour
         else if (PrototypePotions.IsPotion(item.ItemId)) actionBuffer.Add(ItemAction.Drink);
         else if (item.ItemId == "food" || item.ItemId == PrototypeItemCatalog.Berry) actionBuffer.Add(ItemAction.Eat);
         else if (PrototypeScrolls.IsScroll(item.ItemId)) actionBuffer.Add(ItemAction.Read);
-        else if (PrototypeWands.IsWand(item.ItemId)) actionBuffer.Add(ItemAction.Ready);
-        else if (item.EquipmentSlot == PrototypeEquipmentSlot.ArtifactOrRingA || item.EquipmentSlot == PrototypeEquipmentSlot.ArtifactOrRingB)
+        else if (PrototypeWands.IsWand(item.ItemId) || item.EquipmentSlot == PrototypeEquipmentSlot.ArtifactOrRingA || item.EquipmentSlot == PrototypeEquipmentSlot.ArtifactOrRingB)
         {
             actionBuffer.Add(ItemAction.EquipRingA);
             actionBuffer.Add(ItemAction.EquipRingB);
@@ -676,9 +675,8 @@ public sealed class PrototypeGameUI : MonoBehaviour
         ItemAction.Eat => "Eat",
         ItemAction.Read => "Read",
         ItemAction.Equip => "Equip",
-        ItemAction.EquipRingA => "Equip: Artifact/Ring 1",
-        ItemAction.EquipRingB => "Equip: Artifact/Ring 2",
-        ItemAction.Ready => "Ready for L",
+        ItemAction.EquipRingA => "Equip: Ring/Wand 1",
+        ItemAction.EquipRingB => "Equip: Ring/Wand 2",
         ItemAction.Drop => "Drop",
         ItemAction.Throw => "Throw",
         _ => action.ToString()
@@ -732,11 +730,6 @@ public sealed class PrototypeGameUI : MonoBehaviour
                 }
                 stats.GetComponent<PrototypeTalents>()?.OnConsumed();
                 break;
-            case ItemAction.Ready:
-                stats.GetComponent<PrototypeWandUser>()?.Ready(item);
-                inventoryMessage = $"{PrototypeWands.NameOf(item.ItemId)} is ready. Press L to zap.";
-                itemActionsOpen = false;
-                return;
             case ItemAction.Read:
                 if (scrolls == null) return;
                 var read = scrolls.Read(inventoryCursor, out var selectTarget, out var readMessage);
@@ -818,9 +811,9 @@ public sealed class PrototypeGameUI : MonoBehaviour
         string info = null;
         if (item.ItemId == PrototypeSpiritBow.ItemId)
             info = item.UpgradeLevel >= PrototypeSpiritBow.MaxLevel
-                ? $"Always available with J. Arrow damage +{item.UpgradeLevel}. Fully grown."
-                : $"Always available with J. Grows with every enemy hit: {item.Hits}/{PrototypeSpiritBow.ExperienceToLevel(item.UpgradeLevel)} to +{item.UpgradeLevel + 1}." +
-                  (item.UpgradeLevel > 0 ? $" Arrow damage +{item.UpgradeLevel}." : "");
+                ? $"Always available with J. Arrow damage +{item.UpgradeLevel}. Fully upgraded."
+                : $"Always available with J. Arrow damage +{item.UpgradeLevel}. Upgrades itself as its arrows hit enemies: " +
+                  $"{item.Hits}/{PrototypeSpiritBow.ExperienceToLevel(item.UpgradeLevel)} to +{item.UpgradeLevel + 1}.";
         else if (PrototypeRings.IsRing(item.ItemId))
             info = PrototypeRings.Description(item.ItemId) + (item.IsIdentified && PrototypeRings.IsKnown(item.ItemId)
                 ? (item.IsCursed ? " This ring is cursed." : "")
@@ -834,9 +827,9 @@ public sealed class PrototypeGameUI : MonoBehaviour
         else if (PrototypeWands.IsWand(item.ItemId))
         {
             var wandUser = stats.GetComponent<PrototypeWandUser>();
-            var isReady = wandUser != null && wandUser.Readied == item;
+            var onL = wandUser != null && wandUser.Equipped == item;
             info = $"{PrototypeWands.Description(item.ItemId)}\nCharges {item.Charges}/{PrototypeWands.MaxCharges(item)} (one back every {PrototypeWands.RechargeSeconds:0}s)" +
-                   (isReady ? "  -  Ready on L" : "");
+                   (onL ? "  -  Zaps with L" : "  -  Equip it to zap with L");
         }
         var required = PrototypeStrength.Required(item);
         if (required > 0)

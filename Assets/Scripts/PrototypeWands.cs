@@ -6,7 +6,8 @@ using UnityEngine;
 /// 2 + level charges (at most 9) and regains one every `RechargeSeconds`; with none left it
 /// fizzles. Generated like PD's Wand.random(): half the time +1, and of those 15% +2.
 /// Wands only come from gold chests, are never cursed, and each has its own look, so they are
-/// always identified.
+/// always identified. A wand is equipped in a ring/wand slot to zap it with L, and takes
+/// Scrolls of Upgrade (+1 level, +1 max charge, one charge restored).
 /// </summary>
 public static class PrototypeWands
 {
@@ -57,8 +58,8 @@ public static class PrototypeWands
     /// <summary>A random wand with Pixel Dungeon's level roll, fully charged.</summary>
     public static PrototypeInventoryItem RandomWand(System.Random random)
     {
-        // Wands are never cursed (and never equipped, which is where curses are rolled).
-        var item = new PrototypeInventoryItem(Ids[random.Next(Ids.Length)]) { IsCursed = false, IsIdentified = true };
+        // Wands are never cursed: identified items never roll a curse when equipped.
+        var item = new PrototypeInventoryItem(Ids[random.Next(Ids.Length)], PrototypeEquipmentSlot.ArtifactOrRingA) { IsCursed = false, IsIdentified = true };
         if (random.NextDouble() < 0.5)
         {
             item.UpgradeLevel++;

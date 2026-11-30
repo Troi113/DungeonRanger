@@ -120,11 +120,17 @@ public sealed class PrototypeLevelGenerator
         var doorMaterial = CreateMaterial("Level Door Material", DoorColor);
         var connectedDoors = KeepConnectedDoors(occupied, doorPlacements);
         var blockedEdges = FindBlockedRoomEdges(occupied, rooms, connectedDoors);
+        // A treasure floor always gets a dead-end room: a natural one if there is one, else one made by walling off doors.
+        var treasureIndex = -1;
+        if (treasureRoom)
+        {
+            treasureIndex = ChooseTreasureRoom(rooms, occupied, blockedEdges, seed);
+            if (treasureIndex < 0) treasureIndex = MakeDeadEnd(rooms, occupied, connectedDoors, ref blockedEdges, seed);
+        }
 
         BuildFloor(floorRoot, occupied, floorMaterial);
         BuildWalls(wallRoot, occupied, connectedDoors, wallMaterial, blockedEdges);
         BuildDoors(doorRoot, connectedDoors, doorMaterial, seed);
-        var treasureIndex = treasureRoom ? ChooseTreasureRoom(rooms, occupied, blockedEdges, seed) : -1;
         if (treasureIndex >= 0) LockDoorsOf(doorRoot, rooms[treasureIndex].Bounds);
         var trapCells = BuildTraps(root, occupied, seed, rooms);
         BuildItemsAndChests(root, rooms, seed, occupied, trapCells, floor, runSeed != 0 ? runSeed : seed, treasureIndex, treasureRing);
@@ -718,17 +724,71 @@ public sealed class PrototypeLevelGenerator
     /// light starter weapon in the entrance room, since the ranger starts with only a bow.
     /// </summary>
     /// <summary>
-    /// A room (not the entrance or exit room) whose cells can be shut off while every other
-    /// floor cell stays reachable from the entrance, so locking it never blocks the way. Seeded;
-    /// -1 if no room qualifies.
+    /// A dead-end room (not the entrance or exit room): exactly one entrance, so it has one
+    /// locked door and one silver key always opens it, and shutting it off leaves every other
+    /// floor cell reachable from the entrance, so locking it never blocks the way. Seeded;
+    /// -1 if no room qualifies (the floor then gets no treasure room).
     /// </summary>
     private static int ChooseTreasureRoom(List<Room> rooms, bool[,] occupied, HashSet<long> blockedEdges, int seed)
     {
         var candidates = new List<int>();
         for (var i = 1; i < rooms.Count - 1; i++)
-            if (RestStaysConnected(rooms[i].Bounds, rooms[0].Center, occupied, blockedEdges)) candidates.Add(i);
+            if (EntranceCount(rooms[i].Bounds, occupied, blockedEdges) == 1 &&
+                RestStaysConnected(rooms[i].Bounds, rooms[0].Center, occupied, blockedEdges)) candidates.Add(i);
         if (candidates.Count == 0) return -1;
         return candidates[new System.Random(seed + 4747).Next(candidates.Count)];
+    }
+
+    /// <summary>
+    /// No room is a dead end: turns one into one by keeping a single door and walling off the
+    /// rest, trying rooms (not the entrance or exit) and doors in seeded order until every other
+    /// floor cell stays reachable. Updates `doors` and `blockedEdges`; -1 if nothing works.
+    /// </summary>
+    private static int MakeDeadEnd(List<Room> rooms, bool[,] occupied, List<DoorPlacement> doors, ref HashSet<long> blockedEdges, int seed)
+    {
+        var random = new System.Random(seed + 4848);
+        var order = new List<int>();
+        for (var i = 1; i < rooms.Count - 1; i++) order.Insert(random.Next(order.Count + 1), i);
+        foreach (var index in order)
+        {
+            var bounds = rooms[index].Bounds;
+            var own = doors.FindAll(d => bounds.Contains(d.Cell) != bounds.Contains(d.Cell + d.Direction));
+            if (own.Count < 2) continue;
+            var start = random.Next(own.Count);
+            for (var k = 0; k < own.Count; k++)
+            {
+                var keep = own[(start + k) % own.Count];
+                var trial = doors.FindAll(d => !own.Contains(d) || d.Equals(keep));
+                var trialBlocked = FindBlockedRoomEdges(occupied, rooms, trial);
+                if (EntranceCount(bounds, occupied, trialBlocked) != 1 ||
+                    !RestStaysConnected(bounds, rooms[0].Center, occupied, trialBlocked)) continue;
+                doors.Clear();
+                doors.AddRange(trial);
+                blockedEdges = trialBlocked;
+                return index;
+            }
+        }
+        return -1;
+    }
+
+    /// <summary>How many open edges lead from the room's cells to floor cells outside it.</summary>
+    private static int EntranceCount(RectInt room, bool[,] occupied, HashSet<long> blockedEdges)
+    {
+        var count = 0;
+        var directions = new[] { Vector2Int.right, Vector2Int.left, Vector2Int.up, Vector2Int.down };
+        for (var x = room.xMin; x < room.xMax; x++)
+        for (var y = room.yMin; y < room.yMax; y++)
+        {
+            var cell = new Vector2Int(x, y);
+            if (!IsOccupied(occupied, x, y)) continue;
+            foreach (var direction in directions)
+            {
+                var next = cell + direction;
+                if (room.Contains(next) || !IsOccupied(occupied, next.x, next.y)) continue;
+                if (!blockedEdges.Contains(EdgeKey(cell, next))) count++;
+            }
+        }
+        return count;
     }
 
     private static bool RestStaysConnected(RectInt excluded, Vector2Int start, bool[,] occupied, HashSet<long> blockedEdges)

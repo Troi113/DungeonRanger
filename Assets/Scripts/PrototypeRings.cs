@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// <summary>
 /// Ring data and effects, adapted from Pixel Dungeon's Ring (original code). Six rings, worn in
-/// the two artifact/ring slots, all sharing one mystical model (PrototypeRingModel) told apart
+/// the two ring/wand slots, all sharing one mystical model (PrototypeRingModel) told apart
 /// only by their gem colour. Like PD, each run gives every kind of ring a random gem, so a new
 /// ring is just a "garnet ring" until you know what it does: wearing it for `SecondsToKnow`
 /// (or a Scroll of Identify) reveals its kind for the rest of the run, and its level and curse.

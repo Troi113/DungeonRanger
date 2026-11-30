@@ -3,7 +3,8 @@ using UnityEngine;
 /// <summary>
 /// The ranger's Spirit Bow (item id "ranger_bow", kept for saves). It grows with use: every
 /// enemy its arrows hit gives it one experience point (stored in the item's Hits), and at
-/// `ExperienceToLevel` it gains a level (the item's UpgradeLevel). Each level adds +1 arrow damage.
+/// `ExperienceToLevel` it upgrades itself: +1 (the item's UpgradeLevel, shown like any upgrade:
+/// "Spirit Bow +2"). Each +1 adds 1 arrow damage.
 /// </summary>
 public static class PrototypeSpiritBow
 {
@@ -35,8 +36,8 @@ public static class PrototypeSpiritBow
         if (bow.Hits < ExperienceToLevel(bow.UpgradeLevel)) return;
         bow.Hits = 0;
         bow.UpgradeLevel++;
-        PrototypeGameLog.Add($"Your Spirit Bow grows stronger! It is now +{bow.UpgradeLevel}.");
-        PrototypeGameUI.ShowNotice($"Spirit Bow +{bow.UpgradeLevel}!");
+        PrototypeGameLog.Add($"Your Spirit Bow upgrades itself to +{bow.UpgradeLevel}! Its arrows deal +{bow.UpgradeLevel} damage.");
+        PrototypeGameUI.ShowNotice($"Spirit Bow upgraded to +{bow.UpgradeLevel}!");
         PrototypeGameFeel.Sparks(position + Vector3.up * 1.5f, new Color(0.55f, 0.8f, 1f), 20);
     }
 }

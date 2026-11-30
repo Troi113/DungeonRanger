@@ -12,7 +12,7 @@ public static class PrototypeHowToPlay
         ("W A S D", "Move. You face the way you walk."),
         ("J", "Fire your Spirit Bow straight ahead."),
         ("K", "Punch, or strike with your melee weapon."),
-        ("L", "Zap your readied wand straight ahead."),
+        ("L", "Zap your equipped wand straight ahead."),
         ("I", "Open the inventory. WASD to pick, J to choose."),
         ("O", "Open the talents. W/S to pick, J to spend."),
         ("Shift", "Tumble a short way forward."),

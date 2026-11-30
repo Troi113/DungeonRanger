@@ -89,7 +89,7 @@ public sealed class PrototypeScrolls : MonoBehaviour
         }
         if (PrototypeWands.IsWand(item.ItemId)) return PrototypeWands.DisplayName(item);
         if (PrototypeRings.IsRing(item.ItemId)) return PrototypeRings.DisplayName(item);
-        if (item.ItemId == "ranger_bow") return item.UpgradeLevel > 0 ? $"Spirit Bow +{item.UpgradeLevel}" : "Spirit Bow";
+        if (item.ItemId == "ranger_bow") return $"Spirit Bow +{item.UpgradeLevel}";
         PrototypeItemCatalog.Describe(item.ItemId, out var label, out _);
         if (item.UpgradeLevel > 0) label += $" +{item.UpgradeLevel}";
         if (item.EquipmentSlot != PrototypeEquipmentSlot.None)
@@ -103,7 +103,7 @@ public sealed class PrototypeScrolls : MonoBehaviour
         if (scrollId == "scroll_upgrade")
             return (item.EquipmentSlot == PrototypeEquipmentSlot.Weapon && PrototypeMeleeWeapons.TryGet(item.ItemId, out _)) ||
                    (item.EquipmentSlot == PrototypeEquipmentSlot.Armor && PrototypeArmors.TryGet(item.ItemId, out _)) ||
-                   PrototypeRings.IsRing(item.ItemId);
+                   PrototypeRings.IsRing(item.ItemId) || PrototypeWands.IsWand(item.ItemId);
         if (scrollId == "scroll_identify")
             return IsScroll(item.ItemId) ? !IsKnown(item.ItemId)
                 : PrototypePotions.IsPotion(item.ItemId) ? PrototypePotions.Current != null && !PrototypePotions.Current.IsKnown(item.ItemId)
@@ -174,6 +174,8 @@ public sealed class PrototypeScrolls : MonoBehaviour
         if (scroll.ItemId == "scroll_upgrade")
         {
             target.UpgradeLevel++;
+            // An upgraded wand also gains a charge (its maximum went up by one).
+            if (PrototypeWands.IsWand(target.ItemId)) target.Charges = Mathf.Min(target.Charges + 1, PrototypeWands.MaxCharges(target));
             target.IsCursed = false;
             target.IsIdentified = true;
             message = $"Upgraded {DisplayName(target)}.";
