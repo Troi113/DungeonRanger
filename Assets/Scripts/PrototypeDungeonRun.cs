@@ -94,6 +94,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         runSeed = Random.Range(1, 1000000);
         player.GetComponent<PrototypeScrolls>().Initialize(runSeed);
         player.GetComponent<PrototypePotions>()?.Initialize(runSeed);
+        PrototypeRings.Initialize(runSeed);
         PrototypeKeys.Clear();
         Floor = 1;
         EnterFloor(false);
@@ -136,6 +137,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         ElapsedSeconds = 0f;
         DeepestFloor = 1;
         PrototypeKeys.Clear();
+        PrototypeRings.Initialize(runSeed);
         bossGoo = null;
         bossSealed = false;
         ClearFloors();
@@ -246,14 +248,20 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
     /// Turns some doors into hidden doors (seeded, so a reload hides the same ones). Doors of the
     /// starting room always stay visible, so the ranger is never walled in at the start.
     /// </summary>
-    /// <summary>Two of floors 1-4 (picked from the run seed, never the same floor) get a locked treasure room.</summary>
-    private bool IsTreasureFloor(int floorNumber)
+    /// <summary>
+    /// Two of floors 1-4 (picked from the run seed, never the same floor) get a locked treasure
+    /// room. One of their gold chests holds a wand and the other a ring (`ring` says which).
+    /// </summary>
+    private bool IsTreasureFloor(int floorNumber, out bool ring)
     {
+        ring = false;
         if (floorNumber < 1 || floorNumber > 4) return false;
         var random = new System.Random(runSeed + 4040);
         var first = 1 + random.Next(4);
         var second = 1 + random.Next(3);
         if (second >= first) second++;
+        var ringOnFirst = random.Next(2) == 0;
+        ring = floorNumber == first ? ringOnFirst : !ringOnFirst;
         return floorNumber == first || floorNumber == second;
     }
 
@@ -295,7 +303,8 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         var generator = new PrototypeLevelGenerator();
         // Floor 5 follows Pixel Dungeon's SewerBossLevel: a normal sewer layout (entrance room,
         // tunnels, boss room at the far end) rather than a bare arena.
-        var layout = generator.Build(floorRoot.transform, seed, false, floorNumber, runSeed, IsTreasureFloor(floorNumber));
+        var layout = generator.Build(floorRoot.transform, seed, false, floorNumber, runSeed, IsTreasureFloor(floorNumber, out var treasureRing),
+            treasureRing);
 
         PrototypeDungeonDressing.Apply(floorRoot.transform, seed);
         var state = new FloorState { Root = floorRoot, UpPosition = layout.PlayerSpawn, DownPosition = layout.ExitSpawn };
@@ -413,6 +422,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         if (talentRanks != null) data.TalentRanks.AddRange(talentRanks.Ranks);
         var knownPotions = player.GetComponent<PrototypePotions>();
         if (knownPotions != null) data.KnownPotions.AddRange(knownPotions.KnownPotions);
+        data.KnownRings.AddRange(PrototypeRings.KnownIds());
         foreach (var pair in floors) data.Floors.Add(CaptureFloor(pair.Key, pair.Value));
         PrototypeSaveSystem.Save(data);
     }
@@ -497,6 +507,8 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         var potions = player.GetComponent<PrototypePotions>();
         potions?.Initialize(runSeed);
         if (data.KnownPotions != null) potions?.RestoreKnown(data.KnownPotions);
+        PrototypeRings.Initialize(runSeed);
+        PrototypeRings.RestoreKnown(data.KnownRings);
         player.GetComponent<PrototypeTalents>()?.RestoreRanks(data.TalentRanks);
 
         var inventory = player.GetComponent<PrototypeInventory>();

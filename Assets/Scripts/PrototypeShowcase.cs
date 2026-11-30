@@ -9,7 +9,7 @@ using UnityEngine;
 ///     plus the locked chest and the Amulet of Glory.
 ///   4 Traps: every trap type, armed, plus an inactive (spent) trap.
 ///   5 Wands: the four wands, standing upright, each with its own look.
-///   6 Rings: the five rings, each with its own look.
+///   6 Rings: the six rings: one shared model, each in its own gem colour (in a run the colours are shuffled).
 /// Rooms use the game's own floor and wall dressing and models. Everything is rebuilt whenever
 /// the scene opens or scripts recompile, and is never saved into the scene (HideFlags.DontSave),
 /// so the scene file only holds this component. Nothing is built in Play mode.
@@ -22,7 +22,7 @@ public sealed class PrototypeShowcase : MonoBehaviour
     private static readonly RectInt ItemsRoom = new(12, 10, 7, 4);
     private static readonly RectInt TrapsRoom = new(21, 10, 7, 7);
     private static readonly RectInt WandsRoom = new(30, 10, 5, 3);
-    private static readonly RectInt RingsRoom = new(37, 10, 5, 3);
+    private static readonly RectInt RingsRoom = new(37, 10, 6, 3);
     private static readonly Quaternion LabelTilt = Quaternion.Euler(50f, 0f, 0f);
 
     /// <summary>World point in the middle of the three rooms (used to aim the scene camera).</summary>
@@ -247,7 +247,8 @@ public sealed class PrototypeShowcase : MonoBehaviour
     /// <summary>The four wands standing upright in a row on small stone plinths, named.</summary>
     private void BuildWands(Transform room)
     {
-        var stone = PrototypeDungeonDressing.StoneMaterial;
+        // Plain stone (the dungeon texture is an atlas, which shows as a checker on a plain cube).
+        var stone = PrototypeBootstrap.CreateMaterial("Showcase Plinth", new Color(0.3f, 0.34f, 0.31f));
         for (var i = 0; i < PrototypeWands.Count; i++)
         {
             var id = PrototypeWands.GetId(i);
@@ -267,10 +268,10 @@ public sealed class PrototypeShowcase : MonoBehaviour
         }
     }
 
-    /// <summary>The five rings standing on small stone plinths, named.</summary>
+    /// <summary>The six rings standing on small stone plinths, named with their gem.</summary>
     private void BuildRings(Transform room)
     {
-        var stone = PrototypeDungeonDressing.StoneMaterial;
+        var stone = PrototypeBootstrap.CreateMaterial("Showcase Plinth", new Color(0.3f, 0.34f, 0.31f));
         for (var i = 0; i < PrototypeRings.Count; i++)
         {
             var id = PrototypeRings.GetId(i);
@@ -285,7 +286,7 @@ public sealed class PrototypeShowcase : MonoBehaviour
             holder.position = point + Vector3.up * 0.6f;
             holder.rotation = Quaternion.Euler(0f, 20f, 0f);
             PrototypeItemVisuals.Create(id, holder, 1.8f);
-            Label(room, PrototypeRings.NameOf(id), point + new Vector3(0f, 3.2f, -0.6f), 0.3f,
+            Label(room, $"{PrototypeRings.NameOf(id)} ({PrototypeRings.GemName(id)})", point + new Vector3(0f, 3.2f, -0.6f), 0.26f,
                 Color.Lerp(PrototypeRings.ColorOf(id), Color.white, 0.45f));
         }
     }

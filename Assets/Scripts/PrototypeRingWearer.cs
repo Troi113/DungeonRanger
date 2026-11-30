@@ -3,7 +3,8 @@ using UnityEngine;
 /// <summary>
 /// Identifies worn rings over time (Pixel Dungeon: a ring is known after being worn for a
 /// while). Each whole second a ring is worn counts in its Hits; at
-/// `PrototypeRings.SecondsToKnow` its level (and curse) is revealed. Game time, so not while paused.
+/// `PrototypeRings.SecondsToKnow` the ranger knows what kind of ring it is (for the rest of the
+/// run) and its level and curse. Game time, so not while paused.
 /// </summary>
 [RequireComponent(typeof(PrototypeInventory))]
 public sealed class PrototypeRingWearer : MonoBehaviour
@@ -22,11 +23,14 @@ public sealed class PrototypeRingWearer : MonoBehaviour
         for (var slot = 2; slot <= 3; slot++)
         {
             var ring = inventory.GetSlot(slot);
-            if (ring == null || ring.IsIdentified || !PrototypeRings.IsRing(ring.ItemId)) continue;
+            if (ring == null || !PrototypeRings.IsRing(ring.ItemId) || (ring.IsIdentified && PrototypeRings.IsKnown(ring.ItemId))) continue;
             ring.Hits++;
             if (ring.Hits < PrototypeRings.SecondsToKnow) continue;
+            var gemName = PrototypeRings.KnownName(ring.ItemId);
+            PrototypeRings.SetKnown(ring.ItemId);
             ring.IsIdentified = true;
-            PrototypeGameLog.Add($"You are now familiar enough with your ring to identify it. It is a {PrototypeRings.DisplayName(ring)}.");
+            PrototypeGameLog.Add($"You are now familiar enough with your {gemName.ToLowerInvariant()} to identify it. It is a {PrototypeRings.DisplayName(ring)}.");
+            PrototypeGameUI.ShowNotice($"It is a {PrototypeRings.DisplayName(ring)}!");
         }
     }
 }

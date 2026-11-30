@@ -37,7 +37,7 @@ public static class PrototypeItemCatalog
 
         if (PrototypeRings.IsRing(itemId))
         {
-            name = PrototypeRings.NameOf(itemId);
+            name = PrototypeRings.KnownName(itemId);
             color = PrototypeRings.ColorOf(itemId);
             return;
         }

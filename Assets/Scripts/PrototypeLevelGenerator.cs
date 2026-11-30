@@ -103,7 +103,9 @@ public sealed class PrototypeLevelGenerator
     /// <param name="floor">Dungeon floor (1-5); drives which items are generated.</param>
     /// <param name="runSeed">Run seed for run-wide item quotas (0 = use the floor seed).</param>
     /// <param name="treasureRoom">Turn one room into a locked treasure room (gold chest, no enemies, no other items).</param>
-    public Layout Build(Transform root, int seed = Seed, bool showExitMarker = true, int floor = 1, int runSeed = 0, bool treasureRoom = false)
+    /// <param name="treasureRing">The treasure room's gold chest holds a ring (otherwise a wand).</param>
+    public Layout Build(Transform root, int seed = Seed, bool showExitMarker = true, int floor = 1, int runSeed = 0, bool treasureRoom = false,
+        bool treasureRing = false)
     {
         var plan = GenerateFloorPlan(seed);
         var occupied = plan.Occupied;
@@ -125,7 +127,7 @@ public sealed class PrototypeLevelGenerator
         var treasureIndex = treasureRoom ? ChooseTreasureRoom(rooms, occupied, blockedEdges, seed) : -1;
         if (treasureIndex >= 0) LockDoorsOf(doorRoot, rooms[treasureIndex].Bounds);
         var trapCells = BuildTraps(root, occupied, seed, rooms);
-        BuildItemsAndChests(root, rooms, seed, occupied, trapCells, floor, runSeed != 0 ? runSeed : seed, treasureIndex);
+        BuildItemsAndChests(root, rooms, seed, occupied, trapCells, floor, runSeed != 0 ? runSeed : seed, treasureIndex, treasureRing);
 
         var entranceCell = rooms[0].Center;
         var exitCell = rooms[rooms.Count - 1].Center;
@@ -762,7 +764,7 @@ public sealed class PrototypeLevelGenerator
     }
 
     private static void BuildItemsAndChests(Transform root, List<Room> rooms, int seed, bool[,] occupied,
-        List<Vector2Int> trapCells, int floor, int runSeed, int treasureIndex = -1)
+        List<Vector2Int> trapCells, int floor, int runSeed, int treasureIndex = -1, bool treasureRing = false)
     {
         var itemRoot = CreateChild(root, "Level_Items");
         // The boss floor has no room items: only the Amulet, dropped when Goo dies.
@@ -816,7 +818,7 @@ public sealed class PrototypeLevelGenerator
             PrototypeItemPickup.CreateForItem(itemRoot, GridToWorld(cell, 0f), item);
         }
 
-        if (treasureIndex >= 0) BuildTreasure(itemRoot, rooms[treasureIndex], cells, random);
+        if (treasureIndex >= 0) BuildTreasure(itemRoot, rooms[treasureIndex], cells, random, treasureRing);
 
         if (keyRoom < 0) return;
         PrototypeItemPickup.CreateRuntime(itemRoot, GridToWorld(keyCell, 0f), "Item_Key", PrototypeKeys.RegularId, "Key",
@@ -841,10 +843,10 @@ public sealed class PrototypeLevelGenerator
     }
 
     /// <summary>
-    /// The treasure room's gold chest (a random wand inside) at the room's centre, plus the silver
+    /// The treasure room's gold chest (a random wand or ring inside) at the room's centre, plus the silver
     /// key (opens the room) and the gold key (opens the chest) on free cells elsewhere on the floor.
     /// </summary>
-    private static void BuildTreasure(Transform itemRoot, Room room, List<Vector2Int> cells, System.Random random)
+    private static void BuildTreasure(Transform itemRoot, Room room, List<Vector2Int> cells, System.Random random, bool ring)
     {
         var chestObject = new GameObject("Chest_Gold");
         chestObject.transform.SetParent(itemRoot, false);
@@ -853,8 +855,10 @@ public sealed class PrototypeLevelGenerator
         var chestVisual = CreateCube("Chest_Visual", chestObject.transform, new Vector3(0f, 0.55f, 0f), new Vector3(1.8f, 1.1f, 1.3f),
             CreateMaterial("Gold Chest Material", new Color(0.85f, 0.65f, 0.2f)));
         DisableCollider(chestVisual);
-        var wand = PrototypeWands.RandomWand(random);
-        chestObject.AddComponent<PrototypeChest>().Initialize(chestVisual.GetComponent<Renderer>(), wand, PrototypeWands.NameOf(wand.ItemId), true);
+        var treasure = ring ? PrototypeRings.RandomRing(random) : PrototypeWands.RandomWand(random);
+        // The chest names its ring by its gem only (what it is stays unknown until worn).
+        var treasureName = ring ? $"a {PrototypeRings.KnownName(treasure.ItemId).ToLowerInvariant()}" : PrototypeWands.NameOf(treasure.ItemId);
+        chestObject.AddComponent<PrototypeChest>().Initialize(chestVisual.GetComponent<Renderer>(), treasure, treasureName, true);
 
         foreach (var type in new[] { PrototypeKeyType.Silver, PrototypeKeyType.Gold })
         {

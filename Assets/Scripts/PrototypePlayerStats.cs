@@ -13,6 +13,8 @@ public sealed class PrototypePlayerStats : MonoBehaviour
     public int MaxHealth => maxHealth;
     /// <summary>Strength: equipment needs enough of it (see PrototypeStrength); Potions of Strength raise it.</summary>
     public int Strength { get; private set; }
+    /// <summary>Strength including a worn Ring of Strength (what equipment checks use).</summary>
+    public int EffectiveStrength => Strength + PrototypeRings.StrengthBonus(inventory != null ? inventory : inventory = GetComponent<PrototypeInventory>());
     public int CurrentHealth { get; private set; }
     /// <summary>Experience level (each level needs half of Pixel Dungeon's 5 + 5 x level experience and gives +5 max health).</summary>
     public int Level { get; private set; } = 1;

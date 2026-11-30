@@ -200,7 +200,7 @@ public sealed class PrototypePlayerMovement : MonoBehaviour
         if (inventory == null) inventory = GetComponent<PrototypeInventory>();
         if (playerStats == null) playerStats = GetComponent<PrototypePlayerStats>();
         if (inventory == null || playerStats == null) return 1f;
-        return PrototypeStrength.ArmorSpeedMultiplier(PrototypeStrength.Shortfall(inventory.GetSlot(1), playerStats.Strength));
+        return PrototypeStrength.ArmorSpeedMultiplier(PrototypeStrength.Shortfall(inventory.GetSlot(1), playerStats.EffectiveStrength));
     }
 
     private static bool IsShiftPressedThisFrame()

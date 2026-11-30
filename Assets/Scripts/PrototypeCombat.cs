@@ -76,7 +76,7 @@ public sealed class PrototypeCombat : MonoBehaviour
         else if (weapon.EquipmentSlot == PrototypeEquipmentSlot.Weapon && PrototypeMeleeWeapons.TryGet(weapon.ItemId, out var meleeWeapon))
         {
             // Strength (Pixel Dungeon rules): too weak = slower attacks; extra Strength = bonus damage.
-            var strength = GetComponent<PrototypePlayerStats>()?.Strength ?? 10;
+            var strength = GetComponent<PrototypePlayerStats>()?.EffectiveStrength ?? 10;
             var shortfall = PrototypeStrength.Shortfall(weapon, strength);
             var bonus = Random.Range(0, PrototypeStrength.Excess(weapon, strength) + 1);
             PerformMeleeAttack(new PrototypeMeleeWeapons.WeaponData(meleeWeapon.Id, meleeWeapon.Name,

@@ -118,7 +118,7 @@ public sealed class PrototypeInventory : MonoBehaviour
         // (Rings roll their curse when generated, Pixel Dungeon style.)
         if (!PrototypeRings.IsRing(item.ItemId) && !item.IsIdentified && !item.IsCursed && UnityEngine.Random.value < equipCurseChance) item.IsCursed = true;
         if (item.IsCursed && PrototypeRings.IsRing(item.ItemId) && !item.IsIdentified)
-            PrototypeGameLog.Add($"The {PrototypeRings.NameOf(item.ItemId)} tightens around your finger painfully!");
+            PrototypeGameLog.Add($"The {PrototypeRings.KnownName(item.ItemId).ToLowerInvariant()} tightens around your finger painfully!");
         if (item.IsCursed) item.IsIdentified = true;
         InventoryChanged?.Invoke();
         return true;

@@ -64,7 +64,7 @@ public sealed class PrototypeScrolls : MonoBehaviour
         return id switch
         {
             "scroll_challenge" => "Alerts all enemies on this floor to your location.",
-            "scroll_upgrade" => "Choose a melee weapon or armor to improve it and remove its curse.",
+            "scroll_upgrade" => "Choose a melee weapon, armor or ring to improve it and remove its curse.",
             "scroll_remove_curse" => "Removes curses from carried and equipped items.",
             "scroll_teleportation" => "Teleports you to another safe cell on this floor.",
             "scroll_identify" => "Choose an unidentified scroll or equipment item to reveal it.",
@@ -102,10 +102,12 @@ public sealed class PrototypeScrolls : MonoBehaviour
         if (item == null) return false;
         if (scrollId == "scroll_upgrade")
             return (item.EquipmentSlot == PrototypeEquipmentSlot.Weapon && PrototypeMeleeWeapons.TryGet(item.ItemId, out _)) ||
-                   (item.EquipmentSlot == PrototypeEquipmentSlot.Armor && PrototypeArmors.TryGet(item.ItemId, out _));
+                   (item.EquipmentSlot == PrototypeEquipmentSlot.Armor && PrototypeArmors.TryGet(item.ItemId, out _)) ||
+                   PrototypeRings.IsRing(item.ItemId);
         if (scrollId == "scroll_identify")
             return IsScroll(item.ItemId) ? !IsKnown(item.ItemId)
                 : PrototypePotions.IsPotion(item.ItemId) ? PrototypePotions.Current != null && !PrototypePotions.Current.IsKnown(item.ItemId)
+                : PrototypeRings.IsRing(item.ItemId) ? !item.IsIdentified || !PrototypeRings.IsKnown(item.ItemId)
                 : item.EquipmentSlot != PrototypeEquipmentSlot.None && !item.IsIdentified;
         return false;
     }
@@ -122,10 +124,10 @@ public sealed class PrototypeScrolls : MonoBehaviour
                 if (i != scrollIndex && CanTarget(scroll.ItemId, inventory.GetSlot(i)))
                 {
                     selectTarget = true;
-                    message = scroll.ItemId == "scroll_upgrade" ? "Select a melee weapon or armor to upgrade." : "Select an unidentified item.";
+                    message = scroll.ItemId == "scroll_upgrade" ? "Select a melee weapon, armor or ring to upgrade." : "Select an unidentified item.";
                     return true;
                 }
-            message = scroll.ItemId == "scroll_upgrade" ? "No melee weapon or armor to upgrade." : "No unidentified item to identify.";
+            message = scroll.ItemId == "scroll_upgrade" ? "No melee weapon, armor or ring to upgrade." : "No unidentified item to identify.";
             return false;
         }
 
@@ -180,7 +182,12 @@ public sealed class PrototypeScrolls : MonoBehaviour
         {
             if (IsScroll(target.ItemId)) known.Add(target.ItemId);
             else if (PrototypePotions.IsPotion(target.ItemId)) PrototypePotions.Current?.SetKnown(target.ItemId);
-            else target.IsIdentified = true;
+            else
+            {
+                // A ring's kind becomes known for the rest of the run, along with this ring's level.
+                if (PrototypeRings.IsRing(target.ItemId)) PrototypeRings.SetKnown(target.ItemId);
+                target.IsIdentified = true;
+            }
             message = $"Identified {DisplayName(target)}.";
         }
         known.Add(scroll.ItemId);

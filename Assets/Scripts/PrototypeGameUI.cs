@@ -288,7 +288,7 @@ public sealed class PrototypeGameUI : MonoBehaviour
         // Hunger is shown only as a debuff tag (Hungry / Famished) under the panel.
         PrototypeUITheme.DrawIcon(new Rect(left.x + 18f, left.y + 54f, 32f, 32f), PrototypeUITheme.Star);
         PrototypeUITheme.Label(new Rect(left.x + 58f, left.y + 54f, left.width - 76f, 32f), $"Level {stats.Level}", 16, PrototypeUITheme.Gold, TextAnchor.MiddleLeft, true);
-        PrototypeUITheme.Label(new Rect(left.x + 58f, left.y + 54f, left.width - 76f, 32f), $"STR {stats.Strength}", 16, PrototypeUITheme.Gold, TextAnchor.MiddleRight, true);
+        PrototypeUITheme.Label(new Rect(left.x + 58f, left.y + 54f, left.width - 76f, 32f), $"STR {stats.EffectiveStrength}", 16, PrototypeUITheme.Gold, TextAnchor.MiddleRight, true);
         // Thin experience bar under the panel.
         PrototypeUITheme.DrawBar(new Rect(left.x + 12f, left.yMax - 10f, left.width - 24f, 8f),
             stats.ExperienceToLevel > 0 ? (float)stats.Experience / stats.ExperienceToLevel : 0f, new Color(0.35f, 0.75f, 1f));
@@ -808,9 +808,9 @@ public sealed class PrototypeGameUI : MonoBehaviour
                 : $"Always available with J. Grows with every enemy hit: {item.Hits}/{PrototypeSpiritBow.ExperienceToLevel(item.UpgradeLevel)} to +{item.UpgradeLevel + 1}." +
                   (item.UpgradeLevel > 0 ? $" Arrow damage +{item.UpgradeLevel}." : "");
         else if (PrototypeRings.IsRing(item.ItemId))
-            info = PrototypeRings.Description(item.ItemId) + (item.IsIdentified
+            info = PrototypeRings.Description(item.ItemId) + (item.IsIdentified && PrototypeRings.IsKnown(item.ItemId)
                 ? (item.IsCursed ? " This ring is cursed." : "")
-                : $" Its power is unknown until worn for a while ({item.Hits}/{PrototypeRings.SecondsToKnow:0}s).");
+                : $" Wear it for a while to become familiar with it ({item.Hits}/{PrototypeRings.SecondsToKnow:0}s).");
         else if (scrolls != null && PrototypeScrolls.IsScroll(item.ItemId)) info = scrolls.Description(item.ItemId);
         else if (PrototypePotions.IsPotion(item.ItemId) && PrototypePotions.Current != null) info = PrototypePotions.Current.Description(item.ItemId);
         else if (PrototypeMeleeWeapons.TryGet(item.ItemId, out var weapon))
@@ -827,10 +827,10 @@ public sealed class PrototypeGameUI : MonoBehaviour
         var required = PrototypeStrength.Required(item);
         if (required > 0)
         {
-            var shortfall = PrototypeStrength.Shortfall(item, stats.Strength);
+            var shortfall = PrototypeStrength.Shortfall(item, stats.EffectiveStrength);
             info += shortfall > 0
-                ? $"\nNeeds {required} Strength (you have {stats.Strength}): " + (item.EquipmentSlot == PrototypeEquipmentSlot.Armor ? "slows you down." : "attacks slower.")
-                : $"\nNeeds {required} Strength." + (item.EquipmentSlot == PrototypeEquipmentSlot.Weapon && stats.Strength > required ? " Extra Strength adds bonus damage." : "");
+                ? $"\nNeeds {required} Strength (you have {stats.EffectiveStrength}): " + (item.EquipmentSlot == PrototypeEquipmentSlot.Armor ? "slows you down." : "attacks slower.")
+                : $"\nNeeds {required} Strength." + (item.EquipmentSlot == PrototypeEquipmentSlot.Weapon && stats.EffectiveStrength > required ? " Extra Strength adds bonus damage." : "");
         }
         else if (item.ItemId == "food") info = "Restores hunger.";
         if (count == 0 && info == null) info = "No actions available.";

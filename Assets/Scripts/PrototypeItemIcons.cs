@@ -44,7 +44,9 @@ public sealed class PrototypeItemIcons : MonoBehaviour
 
     // Potions are rendered per run color, so the key includes the tint.
     private static string Key(string itemId) =>
-        PrototypePotions.IsPotion(itemId) && PrototypePotions.Current != null ? $"{itemId}|{PrototypePotions.Current.TintOf(itemId)}" : itemId;
+        PrototypePotions.IsPotion(itemId) && PrototypePotions.Current != null ? $"{itemId}|{PrototypePotions.Current.TintOf(itemId)}"
+        : PrototypeRings.IsRing(itemId) ? $"{itemId}|{PrototypeRings.GemIndex(itemId)}" // rings: this run's gem
+        : itemId;
 
     private void Awake()
     {
