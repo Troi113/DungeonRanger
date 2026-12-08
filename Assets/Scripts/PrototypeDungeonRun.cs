@@ -66,17 +66,6 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         PrototypeGameUI.ShowNotice("The way back is sealed!");
     }
 
-    /// <summary>The room (in grid cells) that contains `world` on the current floor, if it is in one.</summary>
-    public bool TryGetRoomAt(Vector3 world, out RectInt room)
-    {
-        room = default;
-        if (!floors.TryGetValue(Floor, out var state) || state.Layout == null) return false;
-        var cell = PrototypeLevelGenerator.WorldToGrid(world);
-        foreach (var bounds in state.Layout.RoomBounds)
-            if (bounds.Contains(cell)) { room = bounds; return true; }
-        return false;
-    }
-
     private static RectInt RoomContaining(PrototypeLevelGenerator.Layout layout, Vector2Int cell)
     {
         foreach (var room in layout.RoomBounds) if (room.Contains(cell)) return room;
@@ -206,11 +195,12 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
     {
         var stats = player != null ? player.GetComponent<PrototypePlayerStats>() : null;
         if (stats == null) return;
-        // Pixel Dungeon EXP and max level: rat 1 (to level 5), gnoll 2 (to 8), mimic 2 + 2 * (depth - 1) / 5.
+        // Pixel Dungeon EXP and max level: rat 1 (to level 5), gnoll 2 (to 8), crab 3 (to 9), mimic 2 + 2 * (depth - 1) / 5.
         var experience = data.Id switch
         {
             "goo" => 10,
             "gnoll" => stats.Level <= 8 ? 2 : 0,
+            "crab" => stats.Level <= 9 ? 3 : 0,
             "mimic" => 2 + 2 * (Floor - 1) / 5,
             _ => stats.Level <= 5 ? 1 : 0
         };
@@ -228,6 +218,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         "goo" => 500,
         "albino_rat" => 30,
         "gnoll" => 20,
+        "crab" => 30,
         "mimic" => 50,
         _ => 10
     };

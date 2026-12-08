@@ -25,6 +25,8 @@ public sealed class PrototypePlayerStats : MonoBehaviour
 
     public event Action<int, int> HealthChanged;
     public event Action Died;
+    /// <summary>Raised after gaining one or more levels, with the new level.</summary>
+    public event Action<int> LeveledUp;
 
     private PrototypeInventory inventory;
     private PrototypeTalents talents => GetComponent<PrototypeTalents>();
@@ -81,7 +83,11 @@ public sealed class PrototypePlayerStats : MonoBehaviour
             maxHealth += 5;
             CurrentHealth = Mathf.Min(maxHealth, CurrentHealth + 5);
         }
-        if (gained > 0) HealthChanged?.Invoke(CurrentHealth, MaxHealth);
+        if (gained > 0)
+        {
+            HealthChanged?.Invoke(CurrentHealth, MaxHealth);
+            LeveledUp?.Invoke(Level);
+        }
         return gained;
     }
 

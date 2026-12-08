@@ -2,7 +2,7 @@ using UnityEngine;
 
 /// <summary>
 /// Prototype mob stats. Values are scaled-down, real-time adaptations of Pixel Dungeon's
-/// marsupial rat, albino rat, gnoll scout, mimic and Goo, sized for the ranger's 20 health and 1-3 damage weapons.
+/// marsupial rat, albino rat, gnoll scout, sewer crab, mimic and Goo, sized for the ranger's 20 health and 1-3 damage weapons.
 /// </summary>
 public static class PrototypeMobs
 {
@@ -23,10 +23,17 @@ public static class PrototypeMobs
         public readonly float OnHitDuration;
         /// <summary>Rat Pack model name, or null to use a plain shape.</summary>
         public readonly string ModelName;
+        /// <summary>Multiplies walking and chasing speed (crabs run at 2x, like PD's baseSpeed 2).</summary>
+        public readonly float SpeedMultiplier;
+        /// <summary>
+        /// Hyper aggressive: starts awake, notices the ranger from farther away, attacks faster,
+        /// and keeps hunting the ranger even out of sight (unless invisible or far away).
+        /// </summary>
+        public readonly bool Aggressive;
 
         public MobData(string id, string name, int health, int minDamage, int maxDamage, int defense, Color color, Vector3 scale,
             bool hasOnHitEffect = false, PrototypeStatusEffectType onHitEffect = default, float onHitChance = 0f, float onHitDuration = 0f,
-            string modelName = null)
+            string modelName = null, float speedMultiplier = 1f, bool aggressive = false)
         {
             Id = id;
             Name = name;
@@ -41,6 +48,8 @@ public static class PrototypeMobs
             OnHitChance = onHitChance;
             OnHitDuration = onHitDuration;
             ModelName = modelName;
+            SpeedMultiplier = speedMultiplier <= 0f ? 1f : speedMultiplier;
+            Aggressive = aggressive;
         }
     }
 
@@ -52,14 +61,19 @@ public static class PrototypeMobs
         new Color(0.95f, 0.9f, 0.9f), new Vector3(1f, 1.7f, 1.5f),
         true, PrototypeStatusEffectType.Bleeding, 0.5f, 3f, "Rat1");
 
-    // Goo: toughened from 18 health and 1 armor; same size, charge and ooze.
-    public static readonly MobData Goo = new("goo", "Goo", 28, 2, 4, 2,
+    // Goo: toughened to 35 health (was 18) and 2 armor (was 1); same size, charge and ooze.
+    public static readonly MobData Goo = new("goo", "Goo", 35, 2, 4, 2,
         new Color(0.2f, 0.75f, 0.35f), new Vector3(9f, 6f, 9f),
         true, PrototypeStatusEffectType.Oozed, 0.33f, 5f);
 
     // Pixel Dungeon's gnoll scout (HT 12, 2-5 damage, armor 2), scaled down like the rats, then a bit tougher.
     public static readonly MobData Gnoll = new("gnoll", "Gnoll Scout", 8, 1, 4, 2,
-        new Color(0.62f, 0.5f, 0.32f), new Vector3(1.3f, 2.4f, 1.3f), modelName: "gnoll");
+        new Color(0.62f, 0.5f, 0.32f), new Vector3(0.9f, 1.6f, 0.9f), modelName: "gnoll");
+
+    // Pixel Dungeon's sewer crab (HT 15, 3-6 damage, armor 4, speed 2), scaled down like the others:
+    // super fast and hyper aggressive.
+    public static readonly MobData Crab = new("crab", "Sewer Crab", 8, 2, 3, 3,
+        new Color(0.85f, 0.35f, 0.15f), new Vector3(1.4f, 1.6f, 1.2f), modelName: "crab", speedMultiplier: 2f, aggressive: true);
 
     /// <summary>
     /// Pixel Dungeon's mimic scales with depth: HT (3 + depth) * 4, damage HT/10..HT/4. Here HT is
@@ -77,19 +91,23 @@ public static class PrototypeMobs
     {
         "albino_rat" => AlbinoRat,
         "gnoll" => Gnoll,
+        "crab" => Crab,
         "mimic" => Mimic(floor),
         _ => Rat
     };
 
     /// <summary>
-    /// Pixel Dungeon's Bestiary for the sewers, limited to the mobs this game has (crabs, swarms,
-    /// skeletons and thieves are not in yet): floor 1 rats only; floor 2 rats and gnolls 1:1;
-    /// floors 3-4 rats and gnolls 1:2. A rat is sometimes an albino rat.
+    /// Pixel Dungeon's Bestiary for the sewers, limited to the mobs this game has (swarms,
+    /// skeletons and thieves are not in yet). Weights rat : gnoll : crab are floor 1 1:0:0,
+    /// floor 2 1:1:0, floor 3 1:2:1, floor 4 1:2:3. A rat is sometimes an albino rat.
     /// </summary>
     public static MobData ForFloor(int floor, System.Random random, float albinoChance)
     {
         var gnollWeight = floor <= 1 ? 0f : floor == 2 ? 1f : 2f;
-        if (random.NextDouble() * (1f + gnollWeight) >= 1f) return Gnoll;
+        var crabWeight = floor <= 2 ? 0f : floor == 3 ? 1f : 3f;
+        var roll = random.NextDouble() * (1f + gnollWeight + crabWeight);
+        if (roll >= 1f + gnollWeight) return Crab;
+        if (roll >= 1f) return Gnoll;
         return random.NextDouble() < albinoChance ? AlbinoRat : Rat;
     }
 

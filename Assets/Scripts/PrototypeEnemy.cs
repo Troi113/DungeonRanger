@@ -28,6 +28,12 @@ public sealed class PrototypeEnemy : MonoBehaviour
     [SerializeField] private int defense;
     [SerializeField] private float hitSlowDuration = 1.5f;
     [SerializeField, Range(0f, 1f)] private float hitSpeedMultiplier = 0.5f;
+    [Header("Aggressive mobs (crabs)")]
+    [SerializeField] private float aggressiveWakeMultiplier = 2.5f;
+    [SerializeField] private float aggressiveSightMultiplier = 1.5f;
+    [SerializeField] private float aggressiveAttackCooldown = 0.75f;
+    [Tooltip("How far (in sight ranges) an aggressive mob keeps tracking the ranger out of sight.")]
+    [SerializeField] private float aggressivePursuitRanges = 2f;
 
     private Renderer enemyRenderer;
     private PrototypeStatusEffects playerStatuses;
@@ -219,11 +225,16 @@ public sealed class PrototypeEnemy : MonoBehaviour
             return;
         }
 
+        // Hyper aggressive mobs, once on the hunt, track the ranger's real position out of sight.
+        var relentless = noticedPlayer && hasMobData && mob.Aggressive && !invisible
+            && distanceToPlayer.sqrMagnitude <= sightRangeWorld * sightRangeWorld * aggressivePursuitRanges * aggressivePursuitRanges;
+        if (relentless) lastSeenPlayer = PrototypeLevelGenerator.WorldToGrid(player.transform.position);
+
         // Awake enemies patrol until they notice the player; waking alone does not reveal the player.
         if (noticedPlayer)
         {
             // Goo's target moves, so it re-plans on the usual interval rather than at path end.
-            if (Time.time >= nextRepathTime && (pathIndex >= path.Count || isBoss))
+            if (Time.time >= nextRepathTime && (pathIndex >= path.Count || isBoss || relentless))
             {
                 RebuildPath(PrototypeLevelGenerator.WorldToGrid(transform.position), lastSeenPlayer);
                 nextRepathTime = Time.time + repathInterval;
@@ -282,6 +293,15 @@ public sealed class PrototypeEnemy : MonoBehaviour
         ApplyMobData(data);
         health = maxHealth = Mathf.Max(1, data.Health);
         hasTakenDamage = false;
+        patrolSpeed *= data.SpeedMultiplier;
+        chaseSpeed *= data.SpeedMultiplier;
+        if (data.Aggressive)
+        {
+            wakeDistanceCells *= aggressiveWakeMultiplier;
+            sightRangeCells = Mathf.RoundToInt(sightRangeCells * aggressiveSightMultiplier);
+            attackCooldown = aggressiveAttackCooldown;
+            WakeUp();
+        }
         awakeColor = data.Color;
         sleepingColor = data.Color * 0.4f;
         sleepingColor.a = 1f;

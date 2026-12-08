@@ -93,7 +93,7 @@ public sealed class PrototypeTrap : MonoBehaviour
         PrototypeTrapType.Fire => "Flames burst up around you.",
         PrototypeTrapType.ParalyticGas => "Paralytic gas spreads out.",
         PrototypeTrapType.PoisonDart => "A dart poisons you.",
-        PrototypeTrapType.Alarm => "A loud alarm draws the monsters in this room toward it.",
+        PrototypeTrapType.Alarm => "A loud alarm wakes the whole floor and draws the monsters toward it.",
         PrototypeTrapType.Lightning => "Lightning strikes you, and the ground crackles with electricity.",
         PrototypeTrapType.Gripping => "Jaws grip your legs.",
         PrototypeTrapType.Summoning => "Creatures appear out of nowhere around you!",
@@ -205,7 +205,7 @@ public sealed class PrototypeTrap : MonoBehaviour
         PrototypeGameLog.Add($"A thrown item sets off a {TrapName} trap.");
         PrototypeTrapSounds.Play(trapType);
         Animate();
-        if (trapType == PrototypeTrapType.Alarm) AlarmRoom();
+        if (trapType == PrototypeTrapType.Alarm) AlarmFloor();
         else if (trapType == PrototypeTrapType.Summoning) Summon();
         else SeedBlob();
         return true;
@@ -270,7 +270,7 @@ public sealed class PrototypeTrap : MonoBehaviour
                 statuses?.Poison(4f + (FindAnyObjectByType<PrototypeDungeonRun>()?.Floor ?? 1) / 2f);
                 break;
             case PrototypeTrapType.Alarm:
-                AlarmRoom();
+                AlarmFloor();
                 break;
             case PrototypeTrapType.Lightning:
                 stats.TakeDamage(4);
@@ -327,30 +327,20 @@ public sealed class PrototypeTrap : MonoBehaviour
     }
 
     /// <summary>
-    /// The alarm wakes every monster in this trap's room (or, in a corridor, within a few cells)
-    /// and sends it to the trap. They hunt the ranger only once they see the ranger.
+    /// The alarm wakes every monster on the floor and sends it to the trap. They hunt the
+    /// ranger only once they see the ranger; otherwise they wander again after reaching it.
     /// </summary>
-    private void AlarmRoom()
+    private void AlarmFloor()
     {
-        var run = FindAnyObjectByType<PrototypeDungeonRun>();
-        var room = default(RectInt);
-        var inRoom = run != null && run.TryGetRoomAt(transform.position, out room);
-        var reach = AlarmCorridorReachCells * PrototypeLevelGenerator.TileSize;
         var alerted = 0;
         foreach (var enemy in FindObjectsByType<PrototypeEnemy>(FindObjectsInactive.Exclude))
         {
             if (enemy == null || !enemy.IsAlive) continue;
-            var heard = inRoom
-                ? room.Contains(PrototypeLevelGenerator.WorldToGrid(enemy.transform.position))
-                : (enemy.transform.position - transform.position).sqrMagnitude <= reach * reach;
-            if (!heard) continue;
             enemy.InvestigateNoise(transform.position);
             alerted++;
         }
-        if (alerted > 0) PrototypeGameLog.Add(alerted == 1 ? "Something stirs and comes to look." : "Monsters stir and come to look.");
+        if (alerted > 0) PrototypeGameLog.Add("Monsters all over the floor stir and come to look.");
     }
-
-    private const float AlarmCorridorReachCells = 3f;
 
     private static void WakeOneEnemy()
     {

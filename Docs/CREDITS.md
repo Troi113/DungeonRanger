@@ -13,9 +13,12 @@
 | Loaf Round | Kenney (via Poly Pizza, poly.pizza/m/4BiXgXnxTY) | `Assets/ThirdParty/Resources/Items/Loaf/` | CC0 (public domain). |
 | Axe | Quaternius (via Poly Pizza, poly.pizza/m/FkzZ6I1zjT) | `Assets/ThirdParty/Resources/Items/Axe/` | CC0 (public domain). |
 | Spear | Quaternius (via Poly Pizza, poly.pizza/m/fH1zmvjPNx) | `Assets/ThirdParty/Resources/Items/Spear/` | CC0 (public domain). |
+| "Giant Crab Animation" (rigged giant crab with idle, walk, two claw attacks and death clips) | blam | `Assets/ThirdParty/Resources/GiantCrab/` | Creative Commons Attribution 4.0 (CC BY 4.0, http://creativecommons.org/licenses/by/4.0/) — attribution required. |
 | Free Medieval Fantasy UI Pack (pixel-art icons and buttons, 32×32 and 64×32 PNG) | Kibyra | `Assets/ThirdParty/Resources/FreeMedievalFantasyUIPack/` | Free for personal and commercial use; credit appreciated but not required; no redistribution or resale of the files as-is. See the pack's `Readme.txt`. |
 
 The Poly Pizza item models were re-oriented (upright, grip at the bottom), rescaled to unit size, and recentered for the game (`Tools/normalize_obj.py`); the Axe and Spear were converted from GLB to OBJ with flat colors (`Tools/glb_to_obj.py`; the Axe's palette texture was baked to one color per triangle). Shapes are otherwise unchanged.
+
+The giant crab is used as the sewer crab: `Player.fbx` was renamed `GiantCrab.fbx`, and only its base texture `GIANT_CRAB.png` was included in the download (the glow and normal maps it refers to were not). In game it is tinted orange-red, scaled down, turned sideways while walking, and has its root held in place; the mesh and animations are otherwise unchanged.
 
 From the Rat Pack, only the FBX and palette texture were imported; `rat.blend` and the preview images were left out.
 
@@ -37,4 +40,4 @@ The cloth, leather and mail armor and the scroll models (`Assets/Resources/Items
 
 The wands (Firebolt, Lightning, Poison, Flock: charges, recharge, level roll and effects) follow the design of Pixel Dungeon's `Wand`, `WandOfFirebolt`, `WandOfLightning`, `WandOfPoison` and `WandOfFlock` (Oleg Dolya, GPL-3.0). The C# code, the wand models and the magic sheep are original work; no Pixel Dungeon code or art is copied.
 
-The gnoll scout, the mimic and the sewer mob table follow the design of Pixel Dungeon's `Gnoll`, `Mimic` and `Bestiary` (Oleg Dolya, GPL-3.0): stats scaled down, spawn weights for floors 1-4, the mimic hiding as a chest and dropping its item. The C# code, the gnoll and mimic models and their sounds are original work; no Pixel Dungeon code or art is copied.
+The gnoll scout, the sewer crab, the mimic and the sewer mob table follow the design of Pixel Dungeon's `Gnoll`, `Crab`, `Mimic` and `Bestiary` (Oleg Dolya, GPL-3.0): stats scaled down, spawn weights for floors 1-4, the mimic hiding as a chest and dropping its item. The C# code, the gnoll, crab and mimic models and their sounds are original work; no Pixel Dungeon code or art is copied.

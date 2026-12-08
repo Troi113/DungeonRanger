@@ -123,6 +123,7 @@ public sealed class PrototypeBootstrap : MonoBehaviour
         player.AddComponent<PrototypeHealthNumbers>();
         player.AddComponent<PrototypeHeroStatusVisuals>();
         player.AddComponent<PrototypeDamageShake>();
+        player.AddComponent<PrototypeLevelUpEffect>();
         player.AddComponent<PrototypePlayerInteraction>();
         player.AddComponent<PrototypeCombat>();
         player.AddComponent<PrototypeWandUser>();
