@@ -21,7 +21,6 @@ public sealed class PrototypeGameUI : MonoBehaviour
     private PrototypeInventory inventory;
     private PrototypeHunger hunger;
     private PrototypePlayerInteraction interaction;
-    private PrototypeCombat combat;
     private PrototypeScrolls scrolls;
     private PrototypeDungeonRun run;
     private int inventoryCursor;
@@ -62,7 +61,6 @@ public sealed class PrototypeGameUI : MonoBehaviour
         inventory = player.GetComponent<PrototypeInventory>();
         hunger = player.GetComponent<PrototypeHunger>();
         interaction = player.GetComponent<PrototypePlayerInteraction>();
-        combat = player.GetComponent<PrototypeCombat>();
         scrolls = player.GetComponent<PrototypeScrolls>();
         targetingScroll = -1;
         run = GetComponent<PrototypeDungeonRun>();
@@ -298,14 +296,7 @@ public sealed class PrototypeGameUI : MonoBehaviour
         PrototypeUITheme.DrawBar(new Rect(left.x + 12f, left.yMax - 10f, left.width - 24f, 8f),
             stats.ExperienceToLevel > 0 ? (float)stats.Experience / stats.ExperienceToLevel : 0f, new Color(0.35f, 0.75f, 1f));
 
-        var buffsBottom = DrawBuffIndicator(left.yMax + 6f);
-        if (combat != null && combat.OneHitBowEnabled)
-        {
-            var cheat = new Rect(16f, buffsBottom, 290f, 48f);
-            PrototypeUITheme.DrawPanel(cheat);
-            PrototypeUITheme.DrawIcon(new Rect(cheat.x + 16f, cheat.y + 10f, 28f, 28f), PrototypeUITheme.Star);
-            PrototypeUITheme.Label(new Rect(cheat.x + 52f, cheat.y, cheat.width - 64f, cheat.height), "One-hit bow cheat ON", 14, PrototypeUITheme.Gold, TextAnchor.MiddleLeft, true);
-        }
+        DrawBuffIndicator(left.yMax + 6f);
 
         // Minimap in the top right corner.
         var mapPanel = new Rect(PrototypeUITheme.Width - 246f, 16f, 230f, 230f);

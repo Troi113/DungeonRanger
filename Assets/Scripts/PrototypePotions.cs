@@ -143,6 +143,9 @@ public sealed class PrototypePotions : MonoBehaviour
     /// <summary>A potion breaking at a point (thrown). Returns a log message.</summary>
     public string Shatter(string id, Transform floor, Vector3 position)
     {
+        // The flask is gone either way: glass smash and shards.
+        PrototypeCombatSounds.PotionShatter();
+        PrototypeGameFeel.Sparks(new Vector3(position.x, 0.4f, position.z), new Color(0.85f, 0.95f, 1f), 16);
         if (id == LiquidFlame)
         {
             SetKnown(id);

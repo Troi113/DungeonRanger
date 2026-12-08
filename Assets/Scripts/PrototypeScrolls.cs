@@ -135,8 +135,11 @@ public sealed class PrototypeScrolls : MonoBehaviour
         switch (scroll.ItemId)
         {
             case "scroll_challenge":
-                foreach (var enemy in FindObjectsByType<PrototypeEnemy>(FindObjectsInactive.Exclude)) enemy.AlertTo(player);
-                message = "The challenge alerts every enemy on this floor!";
+                // Like an alarm trap: every monster on the floor heads for where the scroll was read
+                // and attacks the ranger once it sees the ranger.
+                foreach (var enemy in FindObjectsByType<PrototypeEnemy>(FindObjectsInactive.Exclude))
+                    if (enemy != null && enemy.IsAlive) enemy.InvestigateNoise(player.transform.position);
+                message = "A challenge rings out! Every monster on this floor comes for this spot.";
                 break;
             case "scroll_remove_curse":
                 for (var i = 0; i < inventory.Capacity; i++)

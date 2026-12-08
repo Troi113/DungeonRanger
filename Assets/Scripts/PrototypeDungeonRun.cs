@@ -868,6 +868,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         obj.AddComponent<PrototypeHitFlash>();
         obj.AddComponent<PrototypeThreatGlow>();
         enemy.Attacked += () => PrototypeCombatSounds.EnemyAttack(enemy.MobId);
+        if (!boss) obj.AddComponent<PrototypeMobDeath>();
         if (boss)
         {
             enemy.ConfigureBoss(data.Health);

@@ -12,7 +12,7 @@ public sealed class PrototypeCombat : MonoBehaviour
 {
     [SerializeField] private int hitsToIdentify = 20;
     [SerializeField] private float bowRange = 40f;
-    [SerializeField] private float bowCooldown = 0.8f; // was 0.35 (rapid fire)
+    [SerializeField] private float bowCooldown = 0.44f; // 80% faster than 0.8 (0.8 / 1.8); was 0.35 originally
     [SerializeField] private float projectileSpeed = 24f;
     [SerializeField] private int bowDamage = 1;
     [Tooltip("Chance an arrow misses an enemy within one block of the ranger.")]
@@ -25,8 +25,6 @@ public sealed class PrototypeCombat : MonoBehaviour
     private PrototypePlayerMovement movement;
     private float nextBowTime;
     private float nextMeleeTime;
-    private int consecutiveCheatKeys;
-    public bool OneHitBowEnabled { get; private set; }
 
     private void Awake()
     {
@@ -40,24 +38,14 @@ public sealed class PrototypeCombat : MonoBehaviour
             return;
         }
 
-        if (PrototypeGameUI.IsGamePaused || Time.frameCount == PrototypeGameUI.ResumedFrame)
-        {
-            consecutiveCheatKeys = 0;
-            return;
-        }
+        if (PrototypeGameUI.IsGamePaused || Time.frameCount == PrototypeGameUI.ResumedFrame) return;
 
         var stats = GetComponent<PrototypePlayerStats>();
-        if (stats != null && stats.IsDead)
-        {
-            consecutiveCheatKeys = 0;
-            return;
-        }
+        if (stats != null && stats.IsDead) return;
 
         // Paralyzed rangers cannot attack.
         var paralyzed = GetComponent<PrototypeStatusEffects>();
         if (paralyzed != null && paralyzed.IsParalyzed) return;
-
-        HandleCheatInput(Keyboard.current);
 
         if (Keyboard.current.jKey.wasPressedThisFrame && Time.time >= nextBowTime)
         {
@@ -82,26 +70,6 @@ public sealed class PrototypeCombat : MonoBehaviour
             PerformMeleeAttack(new PrototypeMeleeWeapons.WeaponData(meleeWeapon.Id, meleeWeapon.Name,
                 meleeWeapon.Damage + weapon.UpgradeLevel + bonus, meleeWeapon.Range,
                 meleeWeapon.Cooldown * PrototypeStrength.WeaponDelayMultiplier(shortfall), meleeWeapon.Color));
-        }
-    }
-
-    private void HandleCheatInput(Keyboard keyboard)
-    {
-        foreach (var key in keyboard.allKeys)
-        {
-            if (key != keyboard.qKey && key.wasPressedThisFrame)
-            {
-                consecutiveCheatKeys = 0;
-                return;
-            }
-        }
-
-        if (!keyboard.qKey.wasPressedThisFrame) return;
-        consecutiveCheatKeys++;
-        if (consecutiveCheatKeys == 5)
-        {
-            OneHitBowEnabled = !OneHitBowEnabled;
-            consecutiveCheatKeys = 0;
         }
     }
 
@@ -133,11 +101,10 @@ public sealed class PrototypeCombat : MonoBehaviour
 
         var projectile = arrow.AddComponent<PrototypeProjectile>();
         var inventory = GetComponent<PrototypeInventory>();
-        // The Spirit Bow's level adds damage; a Ring of Accuracy changes point-blank misses. The one-hit cheat never misses.
+        // The Spirit Bow's level adds damage; a Ring of Accuracy changes point-blank misses.
         var damage = bowDamage + PrototypeSpiritBow.Level(inventory);
         var missChance = pointBlankMissChance * PrototypeRings.MissChanceMultiplier(inventory);
-        projectile.Initialize(direction, projectileSpeed, OneHitBowEnabled ? int.MaxValue : damage, bowRange,
-            transform.position, OneHitBowEnabled ? 0f : missChance);
+        projectile.Initialize(direction, projectileSpeed, damage, bowRange, transform.position, missChance);
         projectile.Shooter = inventory;
     }
 

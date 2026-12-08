@@ -12,7 +12,6 @@ The goal is to make the game playable first, then improve visuals, content, bala
 - [x] Movement updates the player's facing direction.
 - [x] `Shift` tumbles/dashes in the player's facing direction with collision handling and a cooldown.
 - [x] `J` fires a straight bow projectile.
-- [x] Five consecutive `Q` presses toggle a one-hit bow cheat for testing.
 - [x] `K` punches unarmed or attacks with an equipped melee weapon in the facing direction.
 - [x] Melee hits a full tile in front of the player (two tiles for the slowest weapon, the spear).
 - [ ] Playtest the tile-sized melee area; it may hit enemies diagonally close to the player's side.
@@ -28,7 +27,6 @@ The goal is to make the game playable first, then improve visuals, content, bala
 ## Immediate prototype stabilization
 
 - [ ] Manually test `J` in each facing direction.
-- [ ] Playtest the five-`Q` bow cheat, including interruption, toggle-off, and a one-hit defeat of Goo.
 - [ ] Manually test `K` against an enemy directly in front of the player.
 - [ ] Test that `K` does not damage enemies behind or beside the player.
 - [ ] Test that projectiles collide with enemies and disappear correctly.
@@ -347,6 +345,7 @@ The goal is to make the game playable first, then improve visuals, content, bala
 - [ ] Play-test the item models (compile- and import-checked only): their colors, sizes on the floor, the potion liquid tint and see-through glass, and how each weapon sits in the hand (grip offsets in `PrototypeItemVisuals.HeldSize`). Old saves holding a knuckleduster or sickle lose that item.
 - [ ] Play-test the touch-ups (compile-checked only): thrown item models and tumble, stairs fitting their cell against the wall, the stairs light beam seen from other rooms and its brightness near the camera, the boss floor's extra water (0.42 fill), talents on O.
 - [ ] Play-test (compile-checked only): combat/interaction sounds (loudness vs music and traps, whether the gibberish incantations read as speech, door creaks from enemies nearby, enemy attack sounds per mob), crab evasion (35% feels right, sideways skitter), crabs 20% smaller, summoned creatures leaping out of the trap (arc on each model incl. the animated crab, landing squash), trap shout-out text, the Battle Text setting in both menus (button layout in the taller pause panel and settings panel). Sounds are not positional; a gripping trap set off by a thrown item still shouts "GRIPPED!".
+- [ ] Play-test (compile-checked only): the new door opening sound, bow cooldown 0.44 s, Scroll of Challenge drawing the floor to the reading spot, death animations (topple direction, pivot staying above the floor for rats/gnolls/mimics, sink), potion shatter sound and shards, wand Firebolt/Poison hitting every creature in the landing cell. Thrown potions already broke and were removed from the inventory in code; if one still stays in the inventory or lands as a pickup in play, that is a bug to chase with steps to reproduce.
 
 - [ ] Choose the final camera style.
 - [ ] Choose the final pixel-art or stylized 3D presentation.

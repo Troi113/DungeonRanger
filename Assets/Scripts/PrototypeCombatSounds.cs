@@ -18,6 +18,7 @@ public static class PrototypeCombatSounds
     public const float EnemyVolume = PrototypeTrapSounds.TrapVolume * 0.6f;
     public const float InteractVolume = PrototypeTrapSounds.TrapVolume * 0.7f;
     public const float VoiceVolume = PrototypeTrapSounds.TrapVolume * 0.85f;
+    public const float DoorVolume = PrototypeTrapSounds.TrapVolume * 0.45f;
 
     private static readonly Dictionary<string, AudioClip[]> Cache = new();
 
@@ -28,7 +29,21 @@ public static class PrototypeCombatSounds
     public static void Tumble() => Play("tumble", CombatVolume, 0.45f, Tumble);
     /// <summary>A creature lands heavily (summoned enemies leaping in).</summary>
     public static void Land() => Play("land", CombatVolume, 0.3f, Land);
-    public static void Door() => Play("door", InteractVolume, 0.9f, Door);
+    /// <summary>A latch click, then a short wooden hinge creak (stick-slip friction ringing the door's wood).</summary>
+    public static void Door()
+    {
+        var clip = Variant("door", out var index);
+        if (clip == null)
+        {
+            var s = new Synth(7300 + index);
+            var creak = new HingeCreak(7350 + index, 0.08f, 0.5f + 0.06f * index, 0.9f + 0.12f * index);
+            clip = Store("door", index, s.Finish("Door Open", 0.75f, t => Latch(s, t) + creak.Sample(s, t)));
+        }
+        PrototypeSfx.Play(clip, DoorVolume);
+    }
+
+    /// <summary>A flask smashing: a sharp crack, glass tinkles and a small splash.</summary>
+    public static void PotionShatter() => Play("shatter", InteractVolume, 0.6f, Shatter);
     public static void ChestOpen() => Play("chest", InteractVolume, 1.05f, Chest);
     public static void Potion() => Play("potion", InteractVolume, 1.25f, Potion);
 
@@ -154,11 +169,63 @@ public static class PrototypeCombatSounds
         return (s.Band(0, saw, 900f, 2f) + s.Band(1, saw, 2200f, 3f) * 0.5f) * grain * Mathf.Sin(Mathf.PI * t / length);
     }
 
-    private static float Door(Synth s, float t, int v)
+    private static float Latch(Synth s, float t) =>
+        t > 0.05f ? 0f : s.Band(3, s.Noise(), 3800f, 6f) * Mathf.Exp(-t / 0.004f) * 2.5f
+                        + Mathf.Sin(2f * Mathf.PI * 2600f * t) * Mathf.Exp(-t / 0.02f) * 0.25f;
+
+    private static float Shatter(Synth s, float t, int v)
     {
-        var creak = Creak(s, t, 0.75f, 130f + 15f * v);
-        var hit = t - 0.72f;
-        return creak + (hit > 0f ? Mathf.Sin(2f * Mathf.PI * 90f * hit) * Mathf.Exp(-hit / 0.06f) * 1.2f : 0f);
+        var crack = s.Band(0, s.Noise(), 5000f, 1f) * Mathf.Exp(-t / 0.012f) * 2.5f;
+        var tinkles = 0f;
+        for (var i = 0; i < 8; i++)
+        {
+            var c = t - (0.01f + 0.045f * i + 0.011f * ((i * 5 + v * 3) % 7));
+            if (c <= 0f) continue;
+            var f = 3200f + 520f * ((i * 7 + v * 2) % 8);
+            tinkles += (Mathf.Sin(2f * Mathf.PI * f * c) + 0.4f * Mathf.Sin(2f * Mathf.PI * f * 1.71f * c)) * Mathf.Exp(-c / 0.025f) * (0.5f - 0.04f * i);
+        }
+        var splash = t > 0.02f ? s.Low(1, s.Noise(), 0.12f) * Mathf.Sin(Mathf.PI * Mathf.Clamp01((t - 0.02f) / 0.25f)) * 0.8f : 0f;
+        return crack + tinkles + splash;
+    }
+
+    /// <summary>
+    /// A hinge creak: friction sticks and slips in a train of tiny impulses whose rate wanders
+    /// and rises, each ringing a few wooden resonances (band slots 0-2).
+    /// </summary>
+    private sealed class HingeCreak
+    {
+        private readonly System.Random random;
+        private readonly float start, length, pitch;
+        private float phase;
+
+        public HingeCreak(int seed, float start, float length, float pitch)
+        {
+            random = new System.Random(seed);
+            this.start = start;
+            this.length = length;
+            this.pitch = pitch;
+        }
+
+        public float Sample(Synth s, float t)
+        {
+            var u = t - start;
+            var impulse = 0f;
+            var env = 0f;
+            if (u > 0f && u < length)
+            {
+                var x = u / length;
+                env = Mathf.Sin(Mathf.PI * Mathf.Pow(x, 0.6f));
+                var rate = (40f + 90f * x + 25f * Mathf.Sin(2f * Mathf.PI * 3f * u)) * pitch * (0.85f + 0.3f * (float)random.NextDouble());
+                phase += rate / SampleRate;
+                if (phase >= 1f)
+                {
+                    phase -= 1f;
+                    impulse = 0.7f + 0.3f * (float)random.NextDouble();
+                }
+            }
+            var wood = s.Band(0, impulse, 620f * pitch, 7f) + s.Band(1, impulse, 1350f * pitch, 9f) * 0.7f + s.Band(2, impulse, 2800f * pitch, 12f) * 0.35f;
+            return wood * env;
+        }
     }
 
     private static float Chest(Synth s, float t, int v)

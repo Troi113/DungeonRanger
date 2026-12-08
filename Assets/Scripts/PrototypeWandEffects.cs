@@ -4,11 +4,11 @@ using UnityEngine;
 /// <summary>
 /// What each wand does when its bolt lands, adapted from Pixel Dungeon's wands (original code;
 /// turns become seconds, cells become this game's 4-unit grid cells):
-///   Firebolt: 1..(8 + level^2) damage to the creature hit, and fire on that cell (burns, lights doors).
+///   Firebolt: 1..(8 + level^2) damage to every creature in the grid cell it lands in, and fire on that cell.
 ///   Lightning (instant): (5 + level/2)..(10 + level) to the first creature in line, then arcs to a
 ///     random creature next to the last one hit for half to full of that damage, again and again;
 ///     double damage to anyone standing in water.
-///   Poison: poisons the creature hit for 5 + level seconds (1 damage per second).
+///   Poison: poisons every creature in the cell it lands in for 5 + level seconds (1 damage per second).
 ///   Flock: level + 2 magic sheep around the landing spot (in front of a creature hit) for
 ///     level + 3 (+0..2) seconds.
 /// </summary>
@@ -21,29 +21,61 @@ public static class PrototypeWandEffects
         switch (wandId)
         {
             case PrototypeWands.Firebolt:
-                if (enemy != null)
+            {
+                // The blast fills the whole grid cell (block) it lands in: every creature there is hit.
+                var fireAt = enemy != null ? enemy.transform.position : lastFree;
+                var cell = PrototypeLevelGenerator.WorldToGrid(fireAt);
+                foreach (var target in EnemiesInCell(cell, enemy))
                 {
                     var damage = Random.Range(1, 8 + level * level + 1);
-                    enemy.TakeDamage(damage);
-                    PrototypeGameLog.Add($"The firebolt burns the {enemy.DisplayName} for {damage}.");
+                    PrototypeGameLog.Add($"The firebolt burns the {target.DisplayName} for {damage}.");
+                    target.TakeDamage(damage);
                 }
-                var fireAt = enemy != null ? enemy.transform.position : lastFree;
                 PrototypeBlobs.Active?.Seed(PrototypeBlobs.Kind.Fire, fireAt, 4);
-                PrototypeGameFeel.Sparks(point, new Color(1f, 0.55f, 0.15f), 18);
+                CellBurst(cell, new Color(1f, 0.55f, 0.15f));
                 break;
+            }
             case PrototypeWands.Poison:
-                if (enemy != null)
+            {
+                var cell = PrototypeLevelGenerator.WorldToGrid(enemy != null ? enemy.transform.position : lastFree);
+                var poisoned = 0;
+                foreach (var target in EnemiesInCell(cell, enemy))
                 {
-                    PrototypeEnemyPoison.Apply(enemy, 5 + level);
-                    PrototypeGameLog.Add($"The {enemy.DisplayName} is poisoned.");
+                    PrototypeEnemyPoison.Apply(target, 5 + level);
+                    PrototypeGameLog.Add($"The {target.DisplayName} is poisoned.");
+                    poisoned++;
                 }
-                else PrototypeGameLog.Add("Nothing happens.");
-                PrototypeGameFeel.Sparks(point, new Color(0.45f, 0.95f, 0.2f), 14);
+                if (poisoned == 0) PrototypeGameLog.Add("Nothing happens.");
+                CellBurst(cell, new Color(0.45f, 0.95f, 0.2f));
                 break;
+            }
             case PrototypeWands.Flock:
                 Flock(level, enemy != null ? lastFree : point);
                 break;
         }
+    }
+
+    private static readonly List<PrototypeEnemy> CellBuffer = new();
+
+    /// <summary>Every living enemy standing in `cell` (the one hit first, so it is always included).</summary>
+    private static List<PrototypeEnemy> EnemiesInCell(Vector2Int cell, PrototypeEnemy first)
+    {
+        CellBuffer.Clear();
+        if (first != null && first.IsAlive) CellBuffer.Add(first);
+        foreach (var enemy in Object.FindObjectsByType<PrototypeEnemy>(FindObjectsInactive.Exclude))
+            if (enemy != first && enemy.IsAlive && PrototypeLevelGenerator.WorldToGrid(enemy.transform.position) == cell)
+                CellBuffer.Add(enemy);
+        return CellBuffer;
+    }
+
+    /// <summary>Sparks spread over the whole cell, so the area the wand hit is visible.</summary>
+    private static void CellBurst(Vector2Int cell, Color color)
+    {
+        var center = PrototypeLevelGenerator.GridToWorld(cell, 0.6f);
+        var quarter = PrototypeLevelGenerator.TileSize * 0.3f;
+        PrototypeGameFeel.Sparks(center, color, 14);
+        foreach (var corner in new[] { new Vector3(1f, 0f, 1f), new Vector3(-1f, 0f, 1f), new Vector3(1f, 0f, -1f), new Vector3(-1f, 0f, -1f) })
+            PrototypeGameFeel.Sparks(center + corner * quarter, color, 8);
     }
 
     /// <summary>Lightning is instant: find the first creature in line, hit it and arc onward, and draw the bolts.</summary>
