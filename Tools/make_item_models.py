@@ -97,64 +97,68 @@ class Mesh:
         print("wrote", os.path.join(path, name + ".obj"), len(self.verts), "verts")
 
 
-def tunic(mesh, body, trim, length, waist, chest, sleeve_len, collar):
-    """A shirt-like torso: skirt flaring down from the waist, chest up to the shoulders, sleeves."""
-    depth = 0.38
-    skirt = length * 0.42
-    # Skirt (flares out toward the hem).
-    mesh.frustum(body, (0, 0, 0), (waist * 1.15, depth * 1.1), (waist, depth), skirt)
-    # Chest (widens toward the shoulders).
-    mesh.frustum(body, (0, skirt, 0), (waist, depth), (chest, depth * 0.95), length - skirt)
-    # Sleeves angled down from the shoulders.
-    top = length
+def torso(mesh, body, trim, cuff, height, waist, chest, sleeve_len, collar):
+    """Torso-and-up armor ending cleanly at the waist: chest, angled sleeves with cuffs, and collar."""
+    depth = 0.36
+    # Upper torso (narrower waist flaring up to the chest/shoulders).
+    mesh.frustum(body, (0, 0, 0), (waist, depth), (chest, depth * 0.96), height)
+    # Two-segment angled sleeves (upper arm + forearm/cuff).
     for side in (-1, 1):
-        x = side * (chest / 2 + sleeve_len * 0.35)
-        mesh.frustum(body, (x, top - 0.36, 0), (0.2, 0.26), (0.24, 0.3), 0.32, shift_top=(-side * 0.12, 0))
-    # Neck opening ring (collar).
-    mesh.frustum(trim, (0, top - 0.005, 0), (collar, 0.2), (collar * 0.85, 0.17), 0.06)
+        sx = side * (chest * 0.5 + sleeve_len * 0.28)
+        mesh.frustum(body, (sx, height - 0.32, 0), (0.20, 0.24), (0.24, 0.28), 0.30, shift_top=(-side * 0.10, 0))
+        fx = side * (chest * 0.5 + sleeve_len * 0.56)
+        mesh.frustum(cuff, (fx, height - 0.58, 0.02), (0.17, 0.21), (0.20, 0.24), 0.28, shift_top=(-side * 0.07, -0.02))
+    # Stand-up collar ring.
+    mesh.frustum(trim, (0, height - 0.005, 0), (collar, 0.20), (collar * 0.88, 0.17), 0.07)
 
 
 def cloth_armor():
     m = Mesh()
-    m.material("cloth", (0.80, 0.74, 0.60))
-    m.material("cloth_dark", (0.55, 0.47, 0.36))
-    m.material("rope", (0.42, 0.30, 0.18))
-    tunic(m, "cloth", "cloth_dark", 1.25, 0.62, 0.78, 0.3, 0.3)
-    # Rope belt and a patch.
-    m.frustum("rope", (0, 0.5, 0), (0.66, 0.42), (0.64, 0.41), 0.07)
-    m.box("cloth_dark", (0.16, 0.85, 0.2), (0.16, 0.14, 0.02))
+    m.material("cloth", (0.82, 0.75, 0.60))
+    m.material("cloth_dark", (0.58, 0.50, 0.38))
+    m.material("rope", (0.48, 0.36, 0.22))
+    torso(m, "cloth", "cloth_dark", "cloth_dark", 0.78, 0.62, 0.78, 0.34, 0.30)
+    # V-neck opening detail and wrapped rope sash at the waist.
+    m.box("cloth_dark", (0, 0.68, 0.18), (0.08, 0.16, 0.03))
+    m.frustum("rope", (0, 0.02, 0), (0.66, 0.40), (0.64, 0.39), 0.09)
+    m.box("rope", (0.12, 0.06, 0.20), (0.09, 0.09, 0.04))
     m.write("ClothArmor", "cloth_armor")
 
 
 def leather_armor():
     m = Mesh()
-    m.material("leather", (0.48, 0.30, 0.16))
-    m.material("leather_dark", (0.30, 0.18, 0.09))
-    m.material("buckle", (0.85, 0.68, 0.25))
-    tunic(m, "leather", "leather_dark", 1.2, 0.64, 0.82, 0.28, 0.32)
-    # Shoulder pads.
+    m.material("leather", (0.46, 0.27, 0.15))
+    m.material("leather_dark", (0.28, 0.16, 0.09))
+    m.material("buckle", (0.84, 0.66, 0.24))
+    torso(m, "leather", "leather_dark", "leather_dark", 0.78, 0.64, 0.80, 0.34, 0.32)
+    # Layered shoulder pauldrons.
     for side in (-1, 1):
-        m.frustum("leather_dark", (side * 0.42, 1.02, 0), (0.3, 0.44), (0.2, 0.36), 0.14, shift_top=(-side * 0.04, 0))
-    # Belt with a buckle, and a diagonal chest strap.
-    m.frustum("leather_dark", (0, 0.48, 0), (0.69, 0.43), (0.67, 0.42), 0.1)
-    m.box("buckle", (0, 0.53, 0.22), (0.12, 0.1, 0.03))
-    m.box("leather_dark", (0, 0.85, 0.2), (0.6, 0.08, 0.02))
+        m.frustum("leather_dark", (side * 0.42, 0.64, 0), (0.32, 0.42), (0.24, 0.34), 0.13, shift_top=(-side * 0.04, 0))
+        m.frustum("leather", (side * 0.46, 0.56, 0), (0.28, 0.36), (0.26, 0.34), 0.09, shift_top=(-side * 0.03, 0))
+    # Waist belt with brass buckle and diagonal chest strap.
+    m.frustum("leather_dark", (0, 0.02, 0), (0.68, 0.41), (0.66, 0.40), 0.10)
+    m.box("buckle", (0, 0.07, 0.21), (0.11, 0.10, 0.03))
+    for i in range(5):
+        t = i / 4.0
+        m.box("leather_dark", (-0.22 + t * 0.44, 0.64 - t * 0.42, 0.19), (0.14, 0.09, 0.03))
+    m.box("buckle", (-0.04, 0.46, 0.205), (0.10, 0.09, 0.03))
     m.write("LeatherArmor", "leather_armor")
 
 
 def mail_armor():
     m = Mesh()
     m.material("mail", (0.62, 0.66, 0.72))
-    m.material("mail_dark", (0.40, 0.43, 0.48))
-    m.material("leather", (0.35, 0.22, 0.12))
-    tunic(m, "mail", "mail_dark", 1.35, 0.66, 0.84, 0.32, 0.32)
-    # Bands of darker rings read as chain links.
-    for i in range(5):
-        y = 0.12 + i * 0.22
-        w = 0.7 + (0.06 if i < 2 else 0.1)
-        m.frustum("mail_dark", (0, y, 0), (w, 0.42), (w, 0.42), 0.035)
-    # Leather belt.
-    m.frustum("leather", (0, 0.56, 0), (0.72, 0.44), (0.7, 0.43), 0.09)
+    m.material("mail_dark", (0.38, 0.42, 0.48))
+    m.material("leather", (0.36, 0.22, 0.12))
+    m.material("buckle", (0.76, 0.80, 0.86))
+    torso(m, "mail", "mail_dark", "mail_dark", 0.80, 0.66, 0.82, 0.36, 0.32)
+    # Segmented steel shoulder pauldrons.
+    for side in (-1, 1):
+        m.frustum("mail", (side * 0.44, 0.66, 0), (0.34, 0.44), (0.24, 0.34), 0.14, shift_top=(-side * 0.05, 0))
+        m.frustum("mail_dark", (side * 0.48, 0.56, 0), (0.30, 0.38), (0.28, 0.36), 0.10, shift_top=(-side * 0.03, 0))
+    # Heavy brown leather belt with steel buckle.
+    m.frustum("leather", (0, 0.02, 0), (0.70, 0.42), (0.68, 0.41), 0.10)
+    m.box("buckle", (0, 0.07, 0.215), (0.12, 0.10, 0.03))
     m.write("MailArmor", "mail_armor")
 
 

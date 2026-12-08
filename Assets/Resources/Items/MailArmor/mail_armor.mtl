@@ -2,8 +2,11 @@ newmtl mail
   Kd 0.620 0.660 0.720
 
 newmtl mail_dark
-  Kd 0.400 0.430 0.480
+  Kd 0.380 0.420 0.480
 
 newmtl leather
-  Kd 0.350 0.220 0.120
+  Kd 0.360 0.220 0.120
+
+newmtl buckle
+  Kd 0.760 0.800 0.860
 

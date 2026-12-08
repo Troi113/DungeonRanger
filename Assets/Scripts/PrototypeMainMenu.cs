@@ -9,6 +9,9 @@ using UnityEngine.SceneManagement;
 [ExecuteAlways]
 public sealed class PrototypeMainMenu : MonoBehaviour
 {
+    /// <summary>Gap between the title panel and the right edge, so the wallpaper art shows on the left.</summary>
+    [SerializeField] private float mainPanelRightMargin = 80f;
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void RegisterSceneHandler()
     {
@@ -39,7 +42,9 @@ public sealed class PrototypeMainMenu : MonoBehaviour
     private void OnGUI()
     {
         PrototypeUITheme.BeginScaledGui();
-        PrototypeUITheme.Fill(new Rect(0f, 0f, PrototypeUITheme.Width, PrototypeUITheme.Height), new Color(0.05f, 0.04f, 0.05f));
+        var fullScreen = new Rect(0f, 0f, PrototypeUITheme.Width, PrototypeUITheme.Height);
+        PrototypeUITheme.DrawWallpaper(fullScreen, PrototypeUITheme.MainMenuWallpaper, new Color(0.05f, 0.04f, 0.05f));
+        if (view != MenuView.Main) PrototypeUITheme.Fill(fullScreen, new Color(0.02f, 0.02f, 0.03f, 0.35f));
         switch (view)
         {
             case MenuView.Main: DrawMain(); break;
@@ -64,7 +69,8 @@ public sealed class PrototypeMainMenu : MonoBehaviour
     {
         const float width = 440f;
         const float height = 580f;
-        var x = (PrototypeUITheme.Width - width) * 0.5f;
+        // Right side of the screen; centered when the screen is too narrow to leave room for the art.
+        var x = Mathf.Max(PrototypeUITheme.Width - width - mainPanelRightMargin, (PrototypeUITheme.Width - width) * 0.5f);
         var y = (PrototypeUITheme.Height - height) * 0.5f;
         PrototypeUITheme.DrawPanel(new Rect(x, y, width, height));
 

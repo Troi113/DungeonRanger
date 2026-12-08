@@ -25,7 +25,7 @@ public sealed class PrototypeVictoryScreen : MonoBehaviour
     private void OnGUI()
     {
         PrototypeUITheme.BeginScaledGui();
-        PrototypeUITheme.Fill(new Rect(0f, 0f, PrototypeUITheme.Width, PrototypeUITheme.Height), new Color(0.025f, 0.045f, 0.065f));
+        PrototypeUITheme.DrawWallpaper(new Rect(0f, 0f, PrototypeUITheme.Width, PrototypeUITheme.Height), PrototypeUITheme.VictoryWallpaper, new Color(0.025f, 0.045f, 0.065f));
 
         var width = Mathf.Min(600f, PrototypeUITheme.Width - 32f);
         var height = Mathf.Min(480f, PrototypeUITheme.Height - 32f);

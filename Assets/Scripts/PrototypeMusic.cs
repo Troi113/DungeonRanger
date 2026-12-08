@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Background music that follows the game: menu theme on the main menu, dungeon ambience on
+/// Background music that follows the game: menu theme wherever the main menu shows, dungeon ambience on
 /// floors 1-4, the Goo battle theme on floor 5, and the victory fanfare on the ending screen.
 /// Tracks load from Resources/Music (Assets/Audio/Resources/Music); replace a WAV/OGG/MP3
 /// with the same name to swap a song. Crossfades between tracks; overall volume follows
@@ -26,6 +26,8 @@ public sealed class PrototypeMusic : MonoBehaviour
     private float fade = 1f;
     private float nextCheck;
     private PrototypeDungeonRun run;
+    private PrototypeMainMenu menu;
+    private bool menuLooked;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Create()
@@ -40,7 +42,7 @@ public sealed class PrototypeMusic : MonoBehaviour
     {
         current = NewSource();
         previous = NewSource();
-        SceneManager.activeSceneChanged += (_, _) => { run = null; nextCheck = 0f; };
+        SceneManager.activeSceneChanged += (_, _) => { run = null; menu = null; menuLooked = false; nextCheck = 0f; };
     }
 
     private AudioSource NewSource()
@@ -72,6 +74,9 @@ public sealed class PrototypeMusic : MonoBehaviour
     {
         var scene = SceneManager.GetActiveScene().name;
         if (scene == "MainMenu") return MenuTrack;
+        // Other scenes can show the main menu too (the Showcase scene opens on it).
+        if (!menuLooked) { menuLooked = true; menu = FindAnyObjectByType<PrototypeMainMenu>(); }
+        if (menu != null && menu.isActiveAndEnabled) return MenuTrack;
         if (scene == "Victory") return VictoryTrack;
         if (run == null) run = FindAnyObjectByType<PrototypeDungeonRun>();
         if (run == null) return currentTrack;

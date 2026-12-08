@@ -40,12 +40,12 @@ public static class PrototypeUITheme
 
     public static Texture2D MenuButton(int index) => Load($"{PackRoot}UI Main Menu Icons/mainmenuicon{index}");
 
-    private static Texture2D Load(string path)
+    private static Texture2D Load(string path, FilterMode filterMode = FilterMode.Point)
     {
         if (Cache.TryGetValue(path, out var texture) && texture != null) return texture;
         texture = Resources.Load<Texture2D>(path);
         if (texture == null) Debug.LogWarning($"UI theme texture missing: Resources/{path}");
-        else if (QualitySettings.activeColorSpace == ColorSpace.Linear) texture = ToLinearCopy(texture);
+        else if (QualitySettings.activeColorSpace == ColorSpace.Linear) texture = ToLinearCopy(texture, filterMode);
         Cache[path] = texture;
         return texture;
     }
@@ -55,7 +55,7 @@ public static class PrototypeUITheme
     /// its output, which washes the art out. A one-time copy with linearized pixels
     /// (made when first loaded, then cached) draws with the original PNG colors.
     /// </summary>
-    private static Texture2D ToLinearCopy(Texture2D source)
+    private static Texture2D ToLinearCopy(Texture2D source, FilterMode filterMode)
     {
         if (!source.isReadable)
         {
@@ -67,7 +67,7 @@ public static class PrototypeUITheme
         var copy = new Texture2D(source.width, source.height, TextureFormat.RGBA32, false, false)
         {
             name = source.name + " (UI linear)",
-            filterMode = FilterMode.Point,
+            filterMode = filterMode,
             wrapMode = TextureWrapMode.Clamp
         };
         copy.SetPixels(pixels);
@@ -92,6 +92,8 @@ public static class PrototypeUITheme
     public static Texture2D Sword => Icon(3, 9);
     public static Texture2D Chainmail => Icon(1, 24);
     public static Texture2D Exclamation => Icon(3, 50);
+    public static Texture2D MainMenuWallpaper => Load("UI/Wallpapers/main_menu_wallpaper", FilterMode.Bilinear);
+    public static Texture2D VictoryWallpaper => Load("UI/Wallpapers/victory_wallpaper", FilterMode.Bilinear);
 
     /// <summary>
     /// Icon for an item: a picture of the same 3D model (or block) the item uses on the map, from
@@ -179,6 +181,16 @@ public static class PrototypeUITheme
         var old = GUI.color;
         GUI.color = Ui(color);
         GUI.DrawTexture(rect, Texture2D.whiteTexture);
+        GUI.color = old;
+    }
+
+    public static void DrawWallpaper(Rect rect, Texture2D texture, Color fallback)
+    {
+        Fill(rect, fallback);
+        if (texture == null) return;
+        var old = GUI.color;
+        GUI.color = new Color(1f, 1f, 1f, GlobalAlpha);
+        GUI.DrawTexture(rect, texture, ScaleMode.ScaleAndCrop, false);
         GUI.color = old;
     }
 
