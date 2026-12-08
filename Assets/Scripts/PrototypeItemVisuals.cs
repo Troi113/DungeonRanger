@@ -109,8 +109,11 @@ public static class PrototypeItemVisuals
         if (holder == null) return null;
         var turn = 0;
         foreach (var c in itemId) turn = (turn * 31 + c) % 360;
-        // Armor lies flat on its back, front up, like clothes dropped on the floor.
-        var pose = IsArmor(itemId) ? Quaternion.Euler(-90f, 0f, 0f) : StandsUpright(itemId) ? Quaternion.identity : Quaternion.Euler(0f, 0f, 90f);
+        // Armor lies flat on its back, front up, like clothes dropped on the floor, collar away
+        // from the camera so it reads the right way up (no per-item turn).
+        if (IsArmor(itemId)) turn = 0;
+        var pose = IsArmor(itemId) ? Quaternion.Euler(0f, 180f, 0f) * Quaternion.Euler(-90f, 0f, 0f)
+            : StandsUpright(itemId) ? Quaternion.identity : Quaternion.Euler(0f, 0f, 90f);
         holder.transform.localRotation = Quaternion.Euler(0f, turn, 0f) * pose;
         // Lift so the lowest point sits on the floor.
         var lowest = float.MaxValue;

@@ -193,7 +193,7 @@ public sealed class PrototypeBootstrap : MonoBehaviour
         var player = root.Find("Player_Ranger_Test");
         follow.Target = player;
         follow.Offset = fullLevel
-            ? new Vector3(0f, 24f, -24f)
+            ? new Vector3(0f, 21.6f, -21.6f) // 10% closer than the old (0, 24, -24)
             : new Vector3(0f, 14f, -14f);
     }
 

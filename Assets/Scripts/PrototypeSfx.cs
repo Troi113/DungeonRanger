@@ -25,6 +25,15 @@ public sealed class PrototypeSfx : MonoBehaviour
         sfx.source.PlayOneShot(sfx.clap, sfx.clapVolume);
     }
 
+    /// <summary>Plays any effect clip (trap sounds and the like) without position, at a slight random pitch.</summary>
+    public static void Play(AudioClip clip, float volume)
+    {
+        if (clip == null) return;
+        var sfx = Instance();
+        sfx.source.pitch = Random.Range(0.96f, 1.04f);
+        sfx.source.PlayOneShot(clip, volume);
+    }
+
     private static PrototypeSfx Instance()
     {
         if (instance != null) return instance;

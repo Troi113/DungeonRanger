@@ -200,6 +200,7 @@ public sealed class PrototypeTrap : MonoBehaviour
         SetVisualState(true, true);
         if (wasHidden) PlayRevealAnimation();
         PrototypeGameLog.Add($"A thrown item sets off a {TrapName} trap.");
+        PrototypeTrapSounds.Play(trapType);
         if (trapType == PrototypeTrapType.Alarm) WakeAllEnemies();
         else if (trapType == PrototypeTrapType.Summoning) WakeOneEnemy();
         else SeedBlob();
@@ -244,6 +245,8 @@ public sealed class PrototypeTrap : MonoBehaviour
 
         var statuses = stats.GetComponent<PrototypeStatusEffects>();
         PrototypeGameLog.Add($"You step on a {TrapName} trap! {TrapEffect}");
+        PrototypeTrapSounds.Play(trapType);
+        PrototypeScreenEffects.Trap(trapType);
         switch (trapType)
         {
             // Gas and fire traps release spreading blobs; the old instant effects are fallbacks.

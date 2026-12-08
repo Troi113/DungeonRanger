@@ -32,7 +32,8 @@ public sealed class PrototypeInventoryItem
 
 /// <summary>
 /// Twenty total slots, including the four equipment slots.
-/// Slots 0-3 are weapon, armor, ring/wand A, and ring/wand B.
+/// Slots 0-3 are weapon, armor, wand, and ring (the enum keeps its old ArtifactOrRing names for saves:
+/// ArtifactOrRingA is the wand slot, ArtifactOrRingB the ring slot).
 /// </summary>
 public sealed class PrototypeInventory : MonoBehaviour
 {
@@ -140,12 +141,9 @@ public sealed class PrototypeInventory : MonoBehaviour
 
     private static bool CanEquip(PrototypeInventoryItem item, PrototypeEquipmentSlot target)
     {
-        // Wands go in the ring/wand slots (older saves stored them as unequippable).
-        if (PrototypeWands.IsWand(item.ItemId))
-            return target == PrototypeEquipmentSlot.ArtifactOrRingA || target == PrototypeEquipmentSlot.ArtifactOrRingB;
-        if (item.EquipmentSlot == PrototypeEquipmentSlot.ArtifactOrRingA ||
-            item.EquipmentSlot == PrototypeEquipmentSlot.ArtifactOrRingB)
-            return target == PrototypeEquipmentSlot.ArtifactOrRingA || target == PrototypeEquipmentSlot.ArtifactOrRingB;
+        // One wand slot and one ring slot (older saves stored wands as unequippable, rings in either slot).
+        if (PrototypeWands.IsWand(item.ItemId)) return target == WandSlot;
+        if (PrototypeRings.IsRing(item.ItemId)) return target == RingSlot;
         return item.EquipmentSlot != PrototypeEquipmentSlot.None && item.EquipmentSlot == target;
     }
 
@@ -180,6 +178,41 @@ public sealed class PrototypeInventory : MonoBehaviour
             IsCursed = item.IsCursed,
             IsIdentified = item.IsIdentified
         };
+    }
+
+    public const PrototypeEquipmentSlot WandSlot = PrototypeEquipmentSlot.ArtifactOrRingA;
+    public const PrototypeEquipmentSlot RingSlot = PrototypeEquipmentSlot.ArtifactOrRingB;
+
+    /// <summary>The slot an item equips into (wands and rings by kind, the rest by their own slot).</summary>
+    public static PrototypeEquipmentSlot SlotFor(PrototypeInventoryItem item) =>
+        PrototypeWands.IsWand(item.ItemId) ? WandSlot : PrototypeRings.IsRing(item.ItemId) ? RingSlot : item.EquipmentSlot;
+
+    /// <summary>
+    /// Older saves had two ring/wand slots: puts a worn wand in the wand slot and a worn ring in the
+    /// ring slot, moving a second wand or ring to the backpack (if there is room). Call after restoring.
+    /// </summary>
+    public void SortWandAndRingSlots()
+    {
+        var wandIndex = (int)WandSlot - 1;
+        var ringIndex = (int)RingSlot - 1;
+        bool IsWand(int i) => slots[i] != null && PrototypeWands.IsWand(slots[i].ItemId);
+        bool IsRing(int i) => slots[i] != null && PrototypeRings.IsRing(slots[i].ItemId);
+        if ((slots[wandIndex] == null || IsRing(wandIndex)) && (slots[ringIndex] == null || IsWand(ringIndex)))
+            (slots[wandIndex], slots[ringIndex]) = (slots[ringIndex], slots[wandIndex]);
+        if (IsRing(wandIndex)) MoveToBackpack(wandIndex);
+        if (IsWand(ringIndex)) MoveToBackpack(ringIndex);
+        InventoryChanged?.Invoke();
+    }
+
+    private void MoveToBackpack(int index)
+    {
+        for (var i = EquipmentSlotCount; i < SlotCount; i++)
+        {
+            if (slots[i] != null) continue;
+            slots[i] = slots[index];
+            slots[index] = null;
+            return;
+        }
     }
 
     /// <summary>Replaces a slot's contents; used when restoring a saved game.</summary>

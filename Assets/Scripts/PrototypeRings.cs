@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// <summary>
 /// Ring data and effects, adapted from Pixel Dungeon's Ring (original code). Six rings, worn in
-/// the two ring/wand slots, all sharing one mystical model (PrototypeRingModel) told apart
+/// the ring slot, all sharing one mystical model (PrototypeRingModel) told apart
 /// only by their gem colour. Like PD, each run gives every kind of ring a random gem, so a new
 /// ring is just a "garnet ring" until you know what it does: wearing it for `SecondsToKnow`
 /// (or a Scroll of Identify) reveals its kind for the rest of the run, and its level and curse.
@@ -126,7 +126,7 @@ public static class PrototypeRings
     /// <summary>A random ring with Pixel Dungeon's level and curse roll (unknown until worn).</summary>
     public static PrototypeInventoryItem RandomRing(System.Random random)
     {
-        var item = new PrototypeInventoryItem(Ids[random.Next(Ids.Length)], PrototypeEquipmentSlot.ArtifactOrRingA) { IsIdentified = false };
+        var item = new PrototypeInventoryItem(Ids[random.Next(Ids.Length)], PrototypeInventory.RingSlot) { IsIdentified = false };
         var level = 1 + random.Next(3);
         if (random.NextDouble() < 0.3)
         {
@@ -137,7 +137,7 @@ public static class PrototypeRings
         return item;
     }
 
-    /// <summary>Total level of this kind of ring worn (the two ring slots).</summary>
+    /// <summary>Total level of this kind of ring worn (the ring slot).</summary>
     public static int Level(PrototypeInventory inventory, string ringId)
     {
         if (inventory == null) return 0;

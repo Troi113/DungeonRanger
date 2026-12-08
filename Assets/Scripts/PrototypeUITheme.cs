@@ -138,6 +138,7 @@ public static class PrototypeUITheme
     {
         0 => Sword,
         1 => Chainmail,
+        2 => ItemIcon(PrototypeWands.Firebolt),
         _ => Ring
     };
 

@@ -13,8 +13,8 @@ public sealed class PrototypeGameUI : MonoBehaviour
     {
         "Weapon",
         "Armor",
-        "Ring/Wand",
-        "Ring/Wand"
+        "Wand",
+        "Ring"
     };
 
     private PrototypePlayerStats stats;
@@ -637,7 +637,7 @@ public sealed class PrototypeGameUI : MonoBehaviour
         return false;
     }
 
-    private enum ItemAction { Unequip, Consume, Drink, Eat, Read, Equip, EquipRingA, EquipRingB, Drop, Throw }
+    private enum ItemAction { Unequip, Consume, Drink, Eat, Read, Equip, Drop, Throw }
 
     private readonly System.Collections.Generic.List<ItemAction> actionBuffer = new();
 
@@ -650,12 +650,7 @@ public sealed class PrototypeGameUI : MonoBehaviour
         else if (PrototypePotions.IsPotion(item.ItemId)) actionBuffer.Add(ItemAction.Drink);
         else if (item.ItemId == "food" || item.ItemId == PrototypeItemCatalog.Berry) actionBuffer.Add(ItemAction.Eat);
         else if (PrototypeScrolls.IsScroll(item.ItemId)) actionBuffer.Add(ItemAction.Read);
-        else if (PrototypeWands.IsWand(item.ItemId) || item.EquipmentSlot == PrototypeEquipmentSlot.ArtifactOrRingA || item.EquipmentSlot == PrototypeEquipmentSlot.ArtifactOrRingB)
-        {
-            actionBuffer.Add(ItemAction.EquipRingA);
-            actionBuffer.Add(ItemAction.EquipRingB);
-        }
-        else if (item.EquipmentSlot != PrototypeEquipmentSlot.None) actionBuffer.Add(ItemAction.Equip);
+        else if (PrototypeInventory.SlotFor(item) != PrototypeEquipmentSlot.None) actionBuffer.Add(ItemAction.Equip);
 
         // Cursed equipment that is being worn cannot leave the ranger.
         var stuck = index < 4 && item.IsCursed;
@@ -675,8 +670,6 @@ public sealed class PrototypeGameUI : MonoBehaviour
         ItemAction.Eat => "Eat",
         ItemAction.Read => "Read",
         ItemAction.Equip => "Equip",
-        ItemAction.EquipRingA => "Equip: Ring/Wand 1",
-        ItemAction.EquipRingB => "Equip: Ring/Wand 2",
         ItemAction.Drop => "Drop",
         ItemAction.Throw => "Throw",
         _ => action.ToString()
@@ -739,12 +732,8 @@ public sealed class PrototypeGameUI : MonoBehaviour
                 if (selectTarget) targetingScroll = inventoryCursor;
                 return;
             case ItemAction.Equip:
-            case ItemAction.EquipRingA:
-            case ItemAction.EquipRingB:
             {
-                var slot = actions[actionCursor] == ItemAction.EquipRingA ? PrototypeEquipmentSlot.ArtifactOrRingA
-                    : actions[actionCursor] == ItemAction.EquipRingB ? PrototypeEquipmentSlot.ArtifactOrRingB
-                    : item.EquipmentSlot;
+                var slot = PrototypeInventory.SlotFor(item);
                 if (!inventory.TryEquip(inventoryCursor, slot)) { inventoryMessage = "Cannot equip: slot may be cursed."; return; }
                 itemActionsOpen = false;
                 PrototypeGameLog.Add($"You equip {DisplayName(item)}.");

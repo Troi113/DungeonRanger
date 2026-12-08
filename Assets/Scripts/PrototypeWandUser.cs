@@ -3,8 +3,8 @@ using UnityEngine.InputSystem;
 
 /// <summary>
 /// The ranger's wands: L zaps the equipped wand straight ahead (the way the ranger faces), at
-/// most once per second. Wands are equipped in the ring/wand slots; with a wand in both,
-/// L uses the first. Every carried wand (equipped or not) regains a charge each
+/// most once per second. The wand must be in the wand slot. Every carried wand (equipped or not)
+/// regains a charge each
 /// `PrototypeWands.RechargeSeconds` (game time, so not while paused). Zapping ends invisibility.
 /// </summary>
 [RequireComponent(typeof(PrototypePlayerMovement), typeof(PrototypeInventory))]
@@ -18,17 +18,13 @@ public sealed class PrototypeWandUser : MonoBehaviour
     private PrototypeStatusEffects statuses;
     private float nextZapTime;
 
-    /// <summary>The wand L zaps: the one in the first ring/wand slot holding a wand (null if none).</summary>
+    /// <summary>The wand L zaps: the one in the wand slot (null if none).</summary>
     public PrototypeInventoryItem Equipped
     {
         get
         {
-            for (var slot = 2; slot <= 3; slot++)
-            {
-                var item = inventory.GetSlot(slot);
-                if (item != null && PrototypeWands.IsWand(item.ItemId)) return item;
-            }
-            return null;
+            var item = inventory.GetSlot((int)PrototypeInventory.WandSlot - 1);
+            return item != null && PrototypeWands.IsWand(item.ItemId) ? item : null;
         }
     }
 

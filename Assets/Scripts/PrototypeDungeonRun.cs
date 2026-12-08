@@ -514,6 +514,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         var inventory = player.GetComponent<PrototypeInventory>();
         for (var i = 0; i < inventory.Capacity; i++)
             inventory.SetSlot(i, i < data.Inventory.Count ? data.Inventory[i].ToItem() : null);
+        inventory.SortWandAndRingSlots();
         player.GetComponent<PrototypePlayerStats>().RestoreLevel(data.Level, data.Experience, data.MaxHealth);
         player.GetComponent<PrototypePlayerStats>().RestoreHealth(data.Health);
         if (data.Strength > 0) player.GetComponent<PrototypePlayerStats>().RestoreStrength(data.Strength);
