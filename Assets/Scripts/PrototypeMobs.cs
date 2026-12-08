@@ -26,14 +26,16 @@ public static class PrototypeMobs
         /// <summary>Multiplies walking and chasing speed (crabs run at 2x, like PD's baseSpeed 2).</summary>
         public readonly float SpeedMultiplier;
         /// <summary>
-        /// Hyper aggressive: starts awake, notices the ranger from farther away, attacks faster,
-        /// and keeps hunting the ranger even out of sight (unless invisible or far away).
+        /// Hyper aggressive: sleeps and wakes like other mobs, but once awake sees farther, attacks
+        /// faster, and keeps hunting the ranger even out of sight (unless invisible or far away).
         /// </summary>
         public readonly bool Aggressive;
+        /// <summary>Chance (0..1) that an awake mob dodges a bow shot or melee strike outright.</summary>
+        public readonly float Evasion;
 
         public MobData(string id, string name, int health, int minDamage, int maxDamage, int defense, Color color, Vector3 scale,
             bool hasOnHitEffect = false, PrototypeStatusEffectType onHitEffect = default, float onHitChance = 0f, float onHitDuration = 0f,
-            string modelName = null, float speedMultiplier = 1f, bool aggressive = false)
+            string modelName = null, float speedMultiplier = 1f, bool aggressive = false, float evasion = 0f)
         {
             Id = id;
             Name = name;
@@ -50,6 +52,7 @@ public static class PrototypeMobs
             ModelName = modelName;
             SpeedMultiplier = speedMultiplier <= 0f ? 1f : speedMultiplier;
             Aggressive = aggressive;
+            Evasion = Mathf.Clamp01(evasion);
         }
     }
 
@@ -68,12 +71,12 @@ public static class PrototypeMobs
 
     // Pixel Dungeon's gnoll scout (HT 12, 2-5 damage, armor 2), scaled down like the rats, then a bit tougher.
     public static readonly MobData Gnoll = new("gnoll", "Gnoll Scout", 8, 1, 4, 2,
-        new Color(0.62f, 0.5f, 0.32f), new Vector3(0.9f, 1.6f, 0.9f), modelName: "gnoll");
+        new Color(0.62f, 0.5f, 0.32f), new Vector3(1.1f, 2f, 1.1f), modelName: "gnoll");
 
     // Pixel Dungeon's sewer crab (HT 15, 3-6 damage, armor 4, speed 2), scaled down like the others:
     // super fast and hyper aggressive.
     public static readonly MobData Crab = new("crab", "Sewer Crab", 8, 2, 3, 3,
-        new Color(0.85f, 0.35f, 0.15f), new Vector3(1.4f, 1.6f, 1.2f), modelName: "crab", speedMultiplier: 2f, aggressive: true);
+        new Color(0.85f, 0.35f, 0.15f), new Vector3(1.12f, 1.6f, 0.96f), modelName: "crab", speedMultiplier: 2f, aggressive: true, evasion: 0.35f);
 
     /// <summary>
     /// Pixel Dungeon's mimic scales with depth: HT (3 + depth) * 4, damage HT/10..HT/4. Here HT is

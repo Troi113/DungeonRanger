@@ -114,6 +114,7 @@ public sealed class PrototypePotions : MonoBehaviour
     public string Drink(string id)
     {
         SetKnown(id);
+        PrototypeCombatSounds.Potion();
         var statuses = GetComponent<PrototypeStatusEffects>();
         switch (id)
         {

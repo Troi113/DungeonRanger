@@ -99,7 +99,7 @@ public static class PrototypeTrapSounds
             case PrototypeTrapType.Alarm: return s.Finish("Trap Alarm Horn", 2.7f, Horn);
             case PrototypeTrapType.Lightning: return s.Finish("Trap Lightning", 1.5f, t => Shocks(s, t, 1f));
             case PrototypeTrapType.Gripping: return s.Finish("Trap Bear Trap", 1.1f, t => BearTrap(s, t));
-            default: return s.Finish("Trap Summoning", 1.7f, t => Summon(s, t));
+            default: return s.Finish("Trap Summoning", 2.4f, t => Summon(s, t));
         }
     }
 
@@ -203,27 +203,36 @@ public static class PrototypeTrapSounds
          0.4f * Mathf.Sin(2f * Mathf.PI * baseFrequency * 2.36f * hit)) * Mathf.Exp(-hit / decay) * 0.5f;
 
     /// <summary>Teleport magic: a rising whoosh with chiming bells, then a soft pop as the creature appears.</summary>
+    /// <summary>
+    /// Summoning: a quick rising rush into a deep boom and a dissonant growling stab right as the
+    /// creatures appear, then a low drone beating against a tritone and ghostly whispers that
+    /// linger and die away.
+    /// </summary>
     private static float Summon(Synth s, float t)
     {
-        var rise = Mathf.InverseLerp(0f, 0.95f, t);
-        var whoosh = t < 1f ? s.Band(0, s.Noise(), Mathf.Lerp(400f, 3200f, rise * rise), 3f) * Mathf.Sin(Mathf.PI * rise) * 1.6f : 0f;
-        var bells = 0f;
-        float[] notes = { 440f, 523.3f, 659.3f, 784f, 880f, 1046.5f, 1318.5f };
-        for (var n = 0; n < notes.Length; n++)
+        const float arrive = 0.3f; // the creatures appear almost at once
+        var swell = Mathf.Clamp01(t / arrive);
+        swell *= swell;
+        var hit = t - arrive;
+        var afterHit = hit > 0f ? Mathf.Exp(-hit / 1.1f) : 1f;
+        var drone = (hit < 0f ? 0.3f : 1f) * (Mathf.Sin(2f * Mathf.PI * 55f * t) + 0.8f * Mathf.Sin(2f * Mathf.PI * 58.3f * t) + 0.5f * Mathf.Sin(2f * Mathf.PI * 77.8f * t))
+                    * Mathf.Max(swell, hit > 0f ? 1f : 0f) * afterHit * 0.45f;
+        var rush = hit < 0f ? s.Band(0, s.Noise(), Mathf.Lerp(250f, 1800f, swell), 1.5f) * swell * 1.3f : 0f;
+        var whisperFrequency = 900f + 400f * Mathf.Sin(2f * Mathf.PI * 3.1f * t) + 250f * Mathf.Sin(2f * Mathf.PI * 7.3f * t);
+        var whisper = s.Band(1, s.Noise(), whisperFrequency, 6f) * Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / 2.4f)) * 1.1f;
+        var boom = 0f;
+        var stab = 0f;
+        if (hit > 0f)
         {
-            var local = t - (0.1f + n * 0.11f);
-            if (local < 0f) continue;
-            var envelope = Mathf.Exp(-local / 0.35f) * Mathf.Clamp01(local / 0.004f);
-            bells += (Mathf.Sin(2f * Mathf.PI * notes[n] * local) + 0.5f * Mathf.Sin(2f * Mathf.PI * notes[n] * 1.004f * local) +
-                      0.25f * Mathf.Sin(2f * Mathf.PI * notes[n] * 2.76f * local)) * envelope * 0.25f;
+            boom = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(90f, 35f, Mathf.Clamp01(hit / 0.4f)) * hit) * Mathf.Exp(-hit / 0.4f) * 1.8f
+                 + s.Low(2, s.Noise(), 0.05f) * Mathf.Exp(-hit / 0.25f) * 3f;
+            var saws = Saw(110f * hit) + Saw(116.5f * hit) + Saw(155.6f * hit) + 0.5f * s.Noise();
+            stab = s.Low(3, saws, 0.12f) * Mathf.Exp(-hit / 0.55f) * (0.7f + 0.3f * Mathf.Sin(2f * Mathf.PI * 22f * hit)) * 0.9f;
         }
-        var popAt = t - 0.95f;
-        var pop = popAt > 0f && popAt < 0.25f
-            ? Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(240f, 60f, popAt / 0.25f) * popAt) * Mathf.Exp(-popAt / 0.08f) * 0.9f +
-              s.Low(1, s.Noise(), 0.08f) * Mathf.Exp(-popAt / 0.05f) * 2f
-            : 0f;
-        return whoosh + bells + pop;
+        return drone + rush + whisper + boom + stab;
     }
+
+    private static float Saw(float phase) => phase % 1f * 2f - 1f;
 
     // ---------------- Loops (seamless) ----------------
 
@@ -246,7 +255,7 @@ public static class PrototypeTrapSounds
         (attack > 0f ? Mathf.Clamp01(t / attack) : 1f) * Mathf.Clamp01((length - t) / (length * 0.3f));
 
     /// <summary>A small seeded synthesizer: noise, filters with independent state, and clip building.</summary>
-    private sealed class Synth
+    internal sealed class Synth
     {
         private readonly System.Random random;
         private readonly float[] lowState = new float[4];

@@ -186,7 +186,7 @@ public sealed class PrototypeMainMenu : MonoBehaviour
 
     private void DrawSettings()
     {
-        var panel = Panel(460f, 380f, "Settings", PrototypeUITheme.Icon(1, 3));
+        var panel = Panel(460f, 440f, "Settings", PrototypeUITheme.Icon(1, 3));
         var x = panel.x + 40f;
         var width = panel.width - 80f;
         PrototypeSettingsUI.SoundSlider(x, panel.y + 80f, width);
@@ -194,7 +194,8 @@ public sealed class PrototypeMainMenu : MonoBehaviour
             && Application.isPlaying)
             PrototypeSettings.SetFullscreen(!PrototypeSettings.Fullscreen);
         PrototypeSettingsUI.ScreenShakeButton(new Rect(x, panel.y + 210f, width, 46f));
-        if (PrototypeUITheme.Button(new Rect(x, panel.y + 300f, width, 46f), "Back")) Open(MenuView.Main);
+        PrototypeSettingsUI.BattleTextButton(new Rect(x, panel.y + 268f, width, 46f));
+        if (PrototypeUITheme.Button(new Rect(x, panel.y + 358f, width, 46f), "Back")) Open(MenuView.Main);
     }
 
     private static void StartNewGame(int slot)

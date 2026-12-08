@@ -150,6 +150,7 @@ public sealed class PrototypePlayerMovement : MonoBehaviour
         tumbleStartRotation = transform.rotation;
         tumbleRotationAxis = Vector3.Cross(Vector3.up, tumbleDirection).normalized;
         IsTumbling = true;
+        PrototypeCombatSounds.Tumble();
     }
 
     private void UpdateTumble()

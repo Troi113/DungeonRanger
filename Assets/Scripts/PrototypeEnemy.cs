@@ -29,7 +29,6 @@ public sealed class PrototypeEnemy : MonoBehaviour
     [SerializeField] private float hitSlowDuration = 1.5f;
     [SerializeField, Range(0f, 1f)] private float hitSpeedMultiplier = 0.5f;
     [Header("Aggressive mobs (crabs)")]
-    [SerializeField] private float aggressiveWakeMultiplier = 2.5f;
     [SerializeField] private float aggressiveSightMultiplier = 1.5f;
     [SerializeField] private float aggressiveAttackCooldown = 0.75f;
     [Tooltip("How far (in sight ranges) an aggressive mob keeps tracking the ranger out of sight.")]
@@ -65,6 +64,8 @@ public sealed class PrototypeEnemy : MonoBehaviour
     public event Action Damaged;
     /// <summary>Raised when this enemy strikes at the ranger (presentation hooks: bites, chomps, swings).</summary>
     public event Action Attacked;
+    /// <summary>Raised when the enemy dodges a hit (see TryEvade).</summary>
+    public event Action Evaded;
     private Renderer[] extraRenderers;
 
     /// <summary>Extra renderers (e.g. a face) that follow this enemy's fog visibility.</summary>
@@ -129,6 +130,8 @@ public sealed class PrototypeEnemy : MonoBehaviour
         foreach (var renderer in modelRenderers) renderer.SetPropertyBlock(tintBlock);
     }
     public string MobName => hasMobData ? mob.Name : "Enemy";
+    /// <summary>The bestiary id ("rat", "gnoll", "crab", "mimic"; "goo" for the boss).</summary>
+    public string MobId => isBoss ? "goo" : hasMobData ? mob.Id : "";
 
     private void Awake()
     {
@@ -169,6 +172,15 @@ public sealed class PrototypeEnemy : MonoBehaviour
         // Paralytic gas: no moving, charging, or attacking.
         if (Time.time < paralyzedUntil) return;
         if (charge != null && charge.IsActive) return;
+
+        // Game over: the run has ended, but the dungeon goes on. Awake monsters lose interest and
+        // wander around the ranger's body; sleeping ones keep sleeping.
+        if (playerStats == null) playerStats = player.GetComponent<PrototypePlayerStats>();
+        if (playerStats != null && playerStats.IsDead)
+        {
+            WanderAroundCorpse();
+            return;
+        }
 
         if (playerInventory == null) playerInventory = player.GetComponent<PrototypeInventory>();
         // A Ring of Shadows shrinks how close the ranger must be to wake an enemy and how far an awake one sees.
@@ -259,6 +271,20 @@ public sealed class PrototypeEnemy : MonoBehaviour
     /// <summary>Name for messages and the combat log.</summary>
     public string DisplayName => isBoss ? "Goo" : hasMobData ? mob.Name : "Enemy";
 
+    /// <summary>
+    /// Rolls this mob's evasion against an incoming bow shot or melee strike. Sleeping mobs never
+    /// dodge. On a dodge: wakes up, shows "dodged", logs it and raises Evaded.
+    /// </summary>
+    public bool TryEvade()
+    {
+        if (!IsAlive || !hasMobData || mob.Evasion <= 0f || !IsAwake) return false;
+        if (UnityEngine.Random.value >= mob.Evasion) return false;
+        PrototypeFloatingText.Say(transform.position + Vector3.up * 2f, "dodged", new Color(0.75f, 0.9f, 1f));
+        PrototypeGameLog.Add($"The {DisplayName} dodges your attack!");
+        Evaded?.Invoke();
+        return true;
+    }
+
     public void TakeDamage(int damage, bool slowOnHit = false)
     {
         if (!IsAlive || damage <= 0)
@@ -295,12 +321,11 @@ public sealed class PrototypeEnemy : MonoBehaviour
         hasTakenDamage = false;
         patrolSpeed *= data.SpeedMultiplier;
         chaseSpeed *= data.SpeedMultiplier;
+        // Aggressive mobs sleep and wake like the rest; once awake they see farther and strike faster.
         if (data.Aggressive)
         {
-            wakeDistanceCells *= aggressiveWakeMultiplier;
             sightRangeCells = Mathf.RoundToInt(sightRangeCells * aggressiveSightMultiplier);
             attackCooldown = aggressiveAttackCooldown;
-            WakeUp();
         }
         awakeColor = data.Color;
         sleepingColor = data.Color * 0.4f;
@@ -468,6 +493,31 @@ public sealed class PrototypeEnemy : MonoBehaviour
         {
             enemyRenderer.enabled = visible;
         }
+    }
+
+    private PrototypePlayerStats playerStats;
+    [Tooltip("After the ranger dies, awake monsters wander within this many cells of the body.")]
+    [SerializeField] private int corpseWanderCells = 3;
+
+    private void WanderAroundCorpse()
+    {
+        if (!IsAwake) return;
+        noticedPlayer = false;
+        if (pathIndex >= path.Count && Time.time >= nextRepathTime)
+        {
+            var corpse = PrototypeLevelGenerator.WorldToGrid(player.transform.position);
+            var here = PrototypeLevelGenerator.WorldToGrid(transform.position);
+            for (var attempt = 0; attempt < 12; attempt++)
+            {
+                var cell = corpse + new Vector2Int(random.Next(-corpseWanderCells, corpseWanderCells + 1), random.Next(-corpseWanderCells, corpseWanderCells + 1));
+                if (cell == corpse || cell == here || !walkableLookup.Contains(cell)) continue;
+                RebuildPath(here, cell);
+                break;
+            }
+            // A short pause between strolls.
+            nextRepathTime = Time.time + 0.5f + (float)random.NextDouble() * 1.5f;
+        }
+        FollowPath(patrolSpeed);
     }
 
     private void ChoosePatrolTarget()

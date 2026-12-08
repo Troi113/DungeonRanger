@@ -74,6 +74,7 @@ public sealed class PrototypeChest : PrototypeInteractable
         }
 
         opened = true;
+        PrototypeCombatSounds.ChestOpen();
         PrototypeGameLog.Add($"You unlock the {(IsGold ? "gold chest" : "chest")} with a {PrototypeKeys.NameOf(KeyType)}. Inside: {rewardName}.");
         if (model != null) model.Open(false);
         else if (chestRenderer != null) chestRenderer.material.color = new Color(0.22f, 0.5f, 0.2f);

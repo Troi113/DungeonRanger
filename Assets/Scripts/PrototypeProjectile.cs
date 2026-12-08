@@ -68,9 +68,17 @@ public sealed class PrototypeProjectile : MonoBehaviour
             PrototypeGameUI.ShowNotice("Your arrow misses at point-blank range.");
         }
 
+        if (target != null && target.TryEvade())
+        {
+            // Dodged: the arrow flies past this enemy and keeps going.
+            missed = target;
+            target = null;
+        }
+
         if (target != null)
         {
             target.TakeDamage(damage, true);
+            PrototypeCombatSounds.ArrowHit();
             PrototypeSpiritBow.OnHit(Shooter, target.transform.position);
             FindAnyObjectByType<PrototypeTalents>()?.OnBowHit(target);
             PrototypeGameFeel.Sparks(transform.position, new Color(0.8f, 0.95f, 1f), 8);

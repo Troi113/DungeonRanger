@@ -22,6 +22,7 @@ public sealed class PrototypeDoor : MonoBehaviour
     [SerializeField, Range(0f, 1f)] private float alertChance = 0.5f;
     [SerializeField] private float openingDuration = 0.25f;
     [SerializeField] private float openHeight = 2.6f;
+    [SerializeField] private float doorSoundRange = 14f;
     [SerializeField] private float burnSeconds = 6f;
 
     private Transform doorPanel;
@@ -337,9 +338,17 @@ public sealed class PrototypeDoor : MonoBehaviour
         if (!IsOpen) Open(false);
     }
 
+    private bool PlayerWithin(float range)
+    {
+        var player = FindAnyObjectByType<PrototypePlayerMovement>();
+        return player != null && (player.transform.position - transform.position).sqrMagnitude <= range * range;
+    }
+
     private void Open(bool mayAlert)
     {
         IsOpen = true;
+        // Sounds are not positional: only creak for the ranger, or for a door opening near them.
+        if (mayAlert || PlayerWithin(doorSoundRange)) PrototypeCombatSounds.Door();
         if (doorPanelCollider != null)
         {
             doorPanelCollider.enabled = false;

@@ -743,7 +743,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
             var data = PrototypeMobs.ForFloor(state.Number, summonRandom, albinoRatChance);
             var enemy = CreateSummoned(state, PrototypeLevelGenerator.GridToWorld(cell, 0f), data.Id);
             enemy.WakeUp();
-            PrototypeSummonAppear.Play(enemy.gameObject);
+            PrototypeSummonAppear.Play(enemy.gameObject, center);
             state.Enemies.Add(enemy);
         }
         return cells.Count;
@@ -867,6 +867,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         };
         obj.AddComponent<PrototypeHitFlash>();
         obj.AddComponent<PrototypeThreatGlow>();
+        enemy.Attacked += () => PrototypeCombatSounds.EnemyAttack(enemy.MobId);
         if (boss)
         {
             enemy.ConfigureBoss(data.Health);

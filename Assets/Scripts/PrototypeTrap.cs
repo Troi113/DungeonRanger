@@ -204,6 +204,7 @@ public sealed class PrototypeTrap : MonoBehaviour
         if (wasHidden) PlayRevealAnimation();
         PrototypeGameLog.Add($"A thrown item sets off a {TrapName} trap.");
         PrototypeTrapSounds.Play(trapType);
+        AnnounceTrap();
         Animate();
         if (trapType == PrototypeTrapType.Alarm) AlarmFloor();
         else if (trapType == PrototypeTrapType.Summoning) Summon();
@@ -251,6 +252,7 @@ public sealed class PrototypeTrap : MonoBehaviour
         var statuses = stats.GetComponent<PrototypeStatusEffects>();
         PrototypeGameLog.Add($"You step on a {TrapName} trap! {TrapEffect}");
         PrototypeTrapSounds.Play(trapType);
+        AnnounceTrap();
         PrototypeScreenEffects.Trap(trapType);
         Animate();
         switch (trapType)
@@ -284,6 +286,24 @@ public sealed class PrototypeTrap : MonoBehaviour
                 Summon();
                 break;
         }
+    }
+
+    /// <summary>Big battlefield text over the trap as it goes off ("ALARM!", "FIRE!").</summary>
+    private void AnnounceTrap()
+    {
+        var (text, color) = trapType switch
+        {
+            PrototypeTrapType.Fire => ("FIRE!", new Color(1f, 0.55f, 0.2f)),
+            PrototypeTrapType.ToxicGas => ("TOXIC GAS!", new Color(0.55f, 0.9f, 0.3f)),
+            PrototypeTrapType.ParalyticGas => ("PARALYSIS!", new Color(0.95f, 0.9f, 0.4f)),
+            PrototypeTrapType.PoisonDart => ("POISON DART!", new Color(0.7f, 0.45f, 0.95f)),
+            PrototypeTrapType.Alarm => ("ALARM!", new Color(1f, 0.3f, 0.25f)),
+            PrototypeTrapType.Lightning => ("LIGHTNING!", new Color(0.6f, 0.85f, 1f)),
+            PrototypeTrapType.Gripping => ("GRIPPED!", new Color(0.8f, 0.8f, 0.85f)),
+            PrototypeTrapType.Summoning => ("SUMMONING!", new Color(0.85f, 0.45f, 1f)),
+            _ => (TrapName.ToUpperInvariant() + "!", Color.white)
+        };
+        PrototypeFloatingText.Announce(transform.position + Vector3.up * 2.5f, text, color, 30, 1.6f);
     }
 
     /// <summary>The squeeze-and-puff bounce, plus the alarm's red sound waves.</summary>

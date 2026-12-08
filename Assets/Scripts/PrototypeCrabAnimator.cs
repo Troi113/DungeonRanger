@@ -18,6 +18,8 @@ public sealed class PrototypeCrabAnimator : MonoBehaviour
     [SerializeField] private float turnSpeed = 14f;
     [SerializeField] private float sidewaysTurnSpeed = 8f;
     [SerializeField] private float corpseSeconds = 2.5f;
+    [SerializeField] private float jinkDistance = 0.9f;
+    [SerializeField] private float jinkSeconds = 0.25f;
 
     private Transform root, turn, rootBone;
     private Animation clips;
@@ -26,6 +28,7 @@ public sealed class PrototypeCrabAnimator : MonoBehaviour
     private Quaternion facing;
     private float sideways, attackUntil;
     private int nextAttack;
+    private float jinkStart = -1f, jinkSide = 1f;
     private string playing;
     private bool dead;
 
@@ -49,6 +52,7 @@ public sealed class PrototypeCrabAnimator : MonoBehaviour
         if (enemy == null) return;
         enemy.Attacked += OnAttacked;
         enemy.Defeated += OnDefeated;
+        enemy.Evaded += OnEvaded;
     }
 
     private void OnDestroy()
@@ -56,6 +60,14 @@ public sealed class PrototypeCrabAnimator : MonoBehaviour
         if (enemy == null) return;
         enemy.Attacked -= OnAttacked;
         enemy.Defeated -= OnDefeated;
+        enemy.Evaded -= OnEvaded;
+    }
+
+    /// <summary>A quick sideways skitter out of the way, alternating sides.</summary>
+    private void OnEvaded()
+    {
+        jinkStart = Time.time;
+        jinkSide = -jinkSide;
     }
 
     private void OnAttacked()
@@ -99,7 +111,9 @@ public sealed class PrototypeCrabAnimator : MonoBehaviour
         // Sideways while scuttling: the crab's right side leads.
         sideways = Mathf.MoveTowards(sideways, walking ? 1f : 0f, sidewaysTurnSpeed * deltaTime);
         facing = Quaternion.Slerp(facing, root.rotation, 1f - Mathf.Exp(-turnSpeed * deltaTime));
-        transform.SetPositionAndRotation(root.position, facing);
+        var jink = jinkStart >= 0f ? Mathf.Clamp01((Time.time - jinkStart) / jinkSeconds) : 1f;
+        var jinkOffset = root.right * (jinkSide * jinkDistance * Mathf.Sin(Mathf.PI * jink));
+        transform.SetPositionAndRotation(root.position + jinkOffset, facing);
         turn.localRotation = Quaternion.Euler(0f, -90f * sideways, 0f);
 
         if (attacking) return;

@@ -14,7 +14,7 @@ public static class PrototypeCrabModel
     // The source texture is a pale grey base; this gives the crab its colour.
     private static readonly Color Tint = new(1f, 0.5f, 0.28f);
     // Widest side (legs out) in world units; the ranger is about 6.5 tall.
-    private const float ModelWidth = 4.6f;
+    private const float ModelWidth = 3.68f; // 20% under the first 4.6
     // Turn applied to the source model so its front faces +Z (not yet checked in Unity).
     private const float ModelYaw = 0f;
 
@@ -107,6 +107,7 @@ public static class PrototypeCrabModel
         var holder = new GameObject("Model_Crab");
         holder.transform.SetParent(parent, false);
         var rig = Pivot("Rig", holder.transform, new Vector3(0f, floorY, 0f));
+        rig.localScale = Vector3.one * 0.8f; // crabs are 20% smaller
         var shell = PrototypeModelPaint.Get(Shell, 0.45f);
         var dark = PrototypeModelPaint.Get(ShellDark, 0.4f);
         var belly = PrototypeModelPaint.Get(Belly, 0.2f);

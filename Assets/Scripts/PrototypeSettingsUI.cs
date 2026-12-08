@@ -20,4 +20,11 @@ public static class PrototypeSettingsUI
         if (PrototypeUITheme.Button(rect, PrototypeSettings.ScreenShake ? "Screen Shake: On" : "Screen Shake: Off") && Application.isPlaying)
             PrototypeSettings.SetScreenShake(!PrototypeSettings.ScreenShake);
     }
+
+    /// <summary>Shows or hides the floating numbers and words over the battlefield.</summary>
+    public static void BattleTextButton(Rect rect)
+    {
+        if (PrototypeUITheme.Button(rect, PrototypeSettings.BattleText ? "Battle Text: On" : "Battle Text: Off") && Application.isPlaying)
+            PrototypeSettings.SetBattleText(!PrototypeSettings.BattleText);
+    }
 }

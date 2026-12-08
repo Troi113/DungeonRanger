@@ -231,6 +231,7 @@ public sealed class PrototypeGameUI : MonoBehaviour
 
         PrototypeUITheme.BeginScaledGui();
         DrawHud();
+        if (!IsGamePaused && !stats.IsDead) PrototypeCooldownBars.Draw(stats.gameObject);
         PrototypeFloatingText.Draw();
         if (showCombatLog) DrawCombatLog();
 
@@ -477,7 +478,7 @@ public sealed class PrototypeGameUI : MonoBehaviour
             return;
         }
         const float width = 340f;
-        const float height = 462f;
+        const float height = 524f;
         var x = (PrototypeUITheme.Width - width) * 0.5f;
         var y = (PrototypeUITheme.Height - height) * 0.5f;
         PrototypeUITheme.DrawPanel(new Rect(x, y, width, height));
@@ -491,7 +492,8 @@ public sealed class PrototypeGameUI : MonoBehaviour
         }
         PrototypeSettingsUI.SoundSlider(x + 40f, y + 246f, width - 80f);
         PrototypeSettingsUI.ScreenShakeButton(new Rect(x + 40f, y + 316f, width - 80f, 48f));
-        if (PrototypeUITheme.Button(new Rect(x + 40f, y + 378f, width - 80f, 48f), "Quit to Main Menu"))
+        PrototypeSettingsUI.BattleTextButton(new Rect(x + 40f, y + 378f, width - 80f, 48f));
+        if (PrototypeUITheme.Button(new Rect(x + 40f, y + 440f, width - 80f, 48f), "Quit to Main Menu"))
         {
             // Quitting keeps the run as a game in progress (a finished run is deleted instead).
             if (run != null) run.SaveRun();

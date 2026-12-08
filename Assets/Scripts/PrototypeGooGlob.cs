@@ -36,11 +36,16 @@ public sealed class PrototypeGooGlob : MonoBehaviour
         }
     }
 
+    private PrototypePlayerStats playerStats;
+
     private void Update()
     {
         if (PrototypeGameUI.IsGamePaused || !enemy.IsAlive) return;
         if (player == null) player = FindAnyObjectByType<PrototypePlayerMovement>();
         if (player == null) return;
+        // After the ranger dies Goo stops spitting (a glob already flying still lands).
+        if (playerStats == null) playerStats = player.GetComponent<PrototypePlayerStats>();
+        if (windup < 0f && playerStats != null && playerStats.IsDead) return;
 
         if (windup >= 0f)
         {

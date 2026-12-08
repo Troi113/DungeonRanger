@@ -3,12 +3,12 @@ using UnityEngine;
 /// <summary>
 /// Presentation only: a gnoll scout built from primitives. A hunched, hyena-headed humanoid with
 /// tan, dark-spotted fur, a bristling dark mane, round ears, glinting amber eyes, a leather belt
-/// and a crude spear. A bit over half the ranger's height. Faces +Z. Original work (generated in code).
+/// and a crude spear. About 80% of the ranger's height. Faces +Z. Original work (generated in code).
 /// </summary>
 public static class PrototypeGnollModel
 {
-    // The model is built about as tall as the ranger, then shrunk 40%.
-    private const float ModelScale = 0.6f;
+    // The model is built about as tall as the ranger, then shrunk 20%.
+    private const float ModelScale = 0.8f;
 
     private static readonly Color Fur = new(0.6f, 0.47f, 0.3f);
     private static readonly Color FurLight = new(0.76f, 0.65f, 0.46f);

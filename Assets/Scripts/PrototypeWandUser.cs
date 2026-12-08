@@ -59,6 +59,9 @@ public sealed class PrototypeWandUser : MonoBehaviour
         }
     }
 
+    /// <summary>How much of the zap cooldown is left (1 just zapped, 0 ready); for the HUD.</summary>
+    public float CooldownFraction => Mathf.Clamp01((nextZapTime - Time.time) / PrototypeWands.ZapCooldown);
+
     private void Zap()
     {
         var wand = Equipped;
@@ -67,13 +70,14 @@ public sealed class PrototypeWandUser : MonoBehaviour
             PrototypeGameUI.ShowNotice("Equip a wand to zap it with L.");
             return;
         }
-        nextZapTime = Time.time + PrototypeWands.ZapCooldown;
         if (wand.Charges <= 0)
         {
             PrototypeGameLog.Add("Your wand fizzles; it must be out of charges for now.");
             PrototypeGameUI.ShowNotice("Your wand fizzles.");
             return;
         }
+        nextZapTime = Time.time + PrototypeWands.ZapCooldown;
+        PrototypeCombatSounds.WandIncantation();
 
         wand.Charges--;
         statuses?.Cure(PrototypeStatusEffectType.Invisible);

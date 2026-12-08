@@ -52,6 +52,8 @@ public static class PrototypeFloatingText
     /// <summary>Draws the live numbers; call inside OnGUI after PrototypeUITheme.BeginScaledGui.</summary>
     public static void Draw()
     {
+        // Settings: battle text can be turned off (entries still expire and stay capped).
+        if (!PrototypeSettings.BattleText) return;
         var camera = Camera.main;
         if (camera == null || Entries.Count == 0) return;
         var guiScale = Screen.height > 0 ? PrototypeUITheme.Height / Screen.height : 1f;

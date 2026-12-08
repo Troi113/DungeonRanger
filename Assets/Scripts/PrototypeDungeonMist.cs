@@ -13,7 +13,7 @@ public static class PrototypeDungeonMist
     public static void Create(Transform player)
     {
         var texture = SoftDot();
-        Emitter(player, "Floor_Mist", texture, new Color(0.55f, 0.68f, 0.66f, 0.036f), 7f, 12f, 9f, 0.15f, 0.9f, 0.35f, 60);
+        Emitter(player, "Floor_Mist", texture, new Color(0.55f, 0.68f, 0.66f, 0.018f), 7f, 12f, 9f, 0.15f, 0.9f, 0.35f, 60);
         Emitter(player, "Dust_Motes", texture, new Color(0.95f, 0.9f, 0.75f, 0.35f), 0.12f, 0.25f, 6f, 1f, 4.5f, 0.12f, 80);
     }
 

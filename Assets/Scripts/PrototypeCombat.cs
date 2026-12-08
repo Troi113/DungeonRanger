@@ -12,7 +12,7 @@ public sealed class PrototypeCombat : MonoBehaviour
 {
     [SerializeField] private int hitsToIdentify = 20;
     [SerializeField] private float bowRange = 40f;
-    [SerializeField] private float bowCooldown = 0.35f;
+    [SerializeField] private float bowCooldown = 0.8f; // was 0.35 (rapid fire)
     [SerializeField] private float projectileSpeed = 24f;
     [SerializeField] private int bowDamage = 1;
     [Tooltip("Chance an arrow misses an enemy within one block of the ranger.")]
@@ -105,12 +105,19 @@ public sealed class PrototypeCombat : MonoBehaviour
         }
     }
 
+    private float lastBowCooldown;
+
+    /// <summary>How much of the bow's cooldown is left (1 just fired, 0 ready); for the HUD.</summary>
+    public float BowCooldownFraction => lastBowCooldown > 0f ? Mathf.Clamp01((nextBowTime - Time.time) / lastBowCooldown) : 0f;
+
     private void FireBow()
     {
         PrototypeGameLog.Add("You shoot an arrow.");
-        nextBowTime = Time.time + bowCooldown * (GetComponent<PrototypeStatusEffects>()?.ActionDelayMultiplier ?? 1f);
+        lastBowCooldown = bowCooldown * (GetComponent<PrototypeStatusEffects>()?.ActionDelayMultiplier ?? 1f);
+        nextBowTime = Time.time + lastBowCooldown;
         EndInvisibility();
         GetComponent<PrototypeHeroBowAnimation>()?.Play();
+        PrototypeCombatSounds.BowShot();
         var direction = movement.FacingDirection;
 
         if (direction.sqrMagnitude < 0.01f)
@@ -138,6 +145,7 @@ public sealed class PrototypeCombat : MonoBehaviour
     {
         PrototypeGameLog.Add(weapon.Id == "punch" ? "You throw a punch." : $"You attack with your {weapon.Name}.");
         EndInvisibility();
+        PrototypeCombatSounds.Swing();
         // Slowed: attacks take twice as long (Pixel Dungeon Slow).
         nextMeleeTime = Time.time + weapon.Cooldown * (GetComponent<PrototypeStatusEffects>()?.ActionDelayMultiplier ?? 1f);
         var facing = movement.FacingDirection;
@@ -234,6 +242,7 @@ public sealed class PrototypeCombat : MonoBehaviour
             var forward = Vector3.Dot(offset, facing);
             if (forward >= 0f && forward <= depth && Mathf.Abs(Vector3.Dot(offset, side)) <= halfWidth && HasClearMeleePath(offset, distance))
             {
+                if (enemy.TryEvade()) continue;
                 // Followup Strike talent: extra damage right after a bow hit on this enemy.
                 var followup = GetComponent<PrototypeTalents>()?.TakeFollowupBonus(enemy) ?? 0;
                 enemy.TakeDamage(weapon.Damage + followup, true);
@@ -247,6 +256,7 @@ public sealed class PrototypeCombat : MonoBehaviour
             PrototypeGameLog.Add("Your attack hits nothing.");
             return;
         }
+        PrototypeCombatSounds.MeleeHit();
         CountHitTowardIdentify();
         // Bigger weapons and multi-hits land harder.
         PrototypeGameFeel.HitStop(heavy ? 0.09f : 0.06f + 0.015f * (hits - 1));

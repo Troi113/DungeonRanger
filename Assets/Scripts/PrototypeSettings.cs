@@ -1,7 +1,8 @@
 using UnityEngine;
 
 /// <summary>
-/// Persistent user settings (PlayerPrefs): master volume, fullscreen, and screen shake.
+/// Persistent user settings (PlayerPrefs): master volume, fullscreen, screen shake, and battle
+/// text (the floating damage numbers and words like "dodged", "ALARM!" or "LEVEL UP!").
 /// Applied automatically when the game starts.
 /// </summary>
 public static class PrototypeSettings
@@ -9,10 +10,12 @@ public static class PrototypeSettings
     private const string VolumeKey = "settings.volume";
     private const string FullscreenKey = "settings.fullscreen";
     private const string ScreenShakeKey = "settings.screenShake";
+    private const string BattleTextKey = "settings.battleText";
 
     public static float Volume { get; private set; } = 1f;
     public static bool Fullscreen { get; private set; } = true;
     public static bool ScreenShake { get; private set; } = true;
+    public static bool BattleText { get; private set; } = true;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void LoadOnStart()
@@ -20,6 +23,7 @@ public static class PrototypeSettings
         Volume = Mathf.Clamp01(PlayerPrefs.GetFloat(VolumeKey, 1f));
         Fullscreen = PlayerPrefs.GetInt(FullscreenKey, Screen.fullScreen ? 1 : 0) == 1;
         ScreenShake = PlayerPrefs.GetInt(ScreenShakeKey, 1) == 1;
+        BattleText = PlayerPrefs.GetInt(BattleTextKey, 1) == 1;
         Apply();
     }
 
@@ -43,6 +47,13 @@ public static class PrototypeSettings
     {
         ScreenShake = value;
         PlayerPrefs.SetInt(ScreenShakeKey, value ? 1 : 0);
+        PlayerPrefs.Save();
+    }
+
+    public static void SetBattleText(bool value)
+    {
+        BattleText = value;
+        PlayerPrefs.SetInt(BattleTextKey, value ? 1 : 0);
         PlayerPrefs.Save();
     }
 

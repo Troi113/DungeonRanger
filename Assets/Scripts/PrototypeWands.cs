@@ -16,7 +16,7 @@ public static class PrototypeWands
     public const string Poison = "wand_poison";
     public const string Flock = "wand_flock";
     public const float RechargeSeconds = 30f;
-    public const float ZapCooldown = 1f;
+    public const float ZapCooldown = 3f; // was 1
 
     private static readonly string[] Ids = { Firebolt, Lightning, Poison, Flock };
 

@@ -159,6 +159,7 @@ public sealed class PrototypeScrolls : MonoBehaviour
         }
         known.Add(scroll.ItemId);
         inventory.ConsumeOneAt(scrollIndex);
+        PrototypeCombatSounds.ScrollIncantation();
         return true;
     }
 
@@ -194,6 +195,7 @@ public sealed class PrototypeScrolls : MonoBehaviour
         }
         known.Add(scroll.ItemId);
         inventory.ConsumeOneAt(scrollIndex);
+        PrototypeCombatSounds.ScrollIncantation();
         return true;
     }
 }

@@ -11,6 +11,8 @@ public sealed class PrototypeCrabMotion : MonoBehaviour
     [SerializeField] private float legSwing = 22f;
     [SerializeField] private float turnSpeed = 16f;
     [SerializeField] private float attackSeconds = 0.32f;
+    [SerializeField] private float jinkDistance = 0.9f;
+    [SerializeField] private float jinkSeconds = 0.25f;
 
     private Transform body, root;
     private Transform[] legs, claws, fingers;
@@ -20,6 +22,7 @@ public sealed class PrototypeCrabMotion : MonoBehaviour
     private Quaternion facing;
     private PrototypeEnemy enemy;
     private float phase, blend, attackStart = -1f, nextSnap;
+    private float jinkStart = -1f, jinkSide = 1f;
 
     public void Setup(Transform bodyPivot, Transform[] legPivots, Transform[] clawPivots, Transform[] fingerPivots)
     {
@@ -39,13 +42,20 @@ public sealed class PrototypeCrabMotion : MonoBehaviour
         lastPosition = root.position;
         facing = root.rotation;
         enemy = root.GetComponent<PrototypeEnemy>();
-        if (enemy != null) enemy.Attacked += OnAttacked;
+        if (enemy != null) { enemy.Attacked += OnAttacked; enemy.Evaded += OnEvaded; }
         nextSnap = Time.time + Random.Range(1f, 3f);
     }
 
     private void OnDestroy()
     {
-        if (enemy != null) enemy.Attacked -= OnAttacked;
+        if (enemy != null) { enemy.Attacked -= OnAttacked; enemy.Evaded -= OnEvaded; }
+    }
+
+    /// <summary>A quick sideways skitter out of the way, alternating sides.</summary>
+    private void OnEvaded()
+    {
+        jinkStart = Time.time;
+        jinkSide = -jinkSide;
     }
 
     private void OnAttacked() => attackStart = Time.time;
@@ -53,6 +63,8 @@ public sealed class PrototypeCrabMotion : MonoBehaviour
     private void LateUpdate()
     {
         if (root == null || body == null) return;
+        var jink = jinkStart >= 0f ? Mathf.Clamp01((Time.time - jinkStart) / jinkSeconds) : 1f;
+        transform.localPosition = Vector3.right * (jinkSide * jinkDistance * Mathf.Sin(Mathf.PI * jink));
         var deltaTime = Time.deltaTime;
         var moved = root.position - lastPosition;
         moved.y = 0f;
