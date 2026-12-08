@@ -66,6 +66,17 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         PrototypeGameUI.ShowNotice("The way back is sealed!");
     }
 
+    /// <summary>The room (in grid cells) that contains `world` on the current floor, if it is in one.</summary>
+    public bool TryGetRoomAt(Vector3 world, out RectInt room)
+    {
+        room = default;
+        if (!floors.TryGetValue(Floor, out var state) || state.Layout == null) return false;
+        var cell = PrototypeLevelGenerator.WorldToGrid(world);
+        foreach (var bounds in state.Layout.RoomBounds)
+            if (bounds.Contains(cell)) { room = bounds; return true; }
+        return false;
+    }
+
     private static RectInt RoomContaining(PrototypeLevelGenerator.Layout layout, Vector2Int cell)
     {
         foreach (var room in layout.RoomBounds) if (room.Contains(cell)) return room;

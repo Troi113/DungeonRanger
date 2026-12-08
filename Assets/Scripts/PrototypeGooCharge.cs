@@ -9,9 +9,9 @@ public sealed class PrototypeGooCharge : MonoBehaviour
     // Charge speed = chase speed x this: 6 x 3.375 = 20.25, 1.5x the original 3 x 4.5.
     [SerializeField] private float speedMultiplier = 3.375f;
     [SerializeField] private float knockbackDistance = 6f;
-    [Tooltip("The charge is Goo's big move: 7-11 damage (before armor).")]
-    [SerializeField] private int chargeMinDamage = 7;
-    [SerializeField] private int chargeMaxDamage = 11;
+    [Tooltip("The charge is Goo's big move: 9-13 damage (before armor).")]
+    [SerializeField] private int chargeMinDamage = 9;
+    [SerializeField] private int chargeMaxDamage = 13;
     [SerializeField] private float knockbackDuration = 0.25f;
 
     private enum ChargeState { Ready, Windup, Charging }

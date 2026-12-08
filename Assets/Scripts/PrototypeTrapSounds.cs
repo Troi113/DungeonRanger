@@ -25,6 +25,8 @@ public static class PrototypeTrapSounds
     public const float MusicVolume = 0.55f;
     /// <summary>The dungeon music track's RMS loudness; every clip is scaled to it.</summary>
     private const float MusicRms = 0.14f;
+    /// <summary>Trap sounds (and the gas and electricity loops) play at half the music's volume.</summary>
+    public const float TrapVolume = MusicVolume * 0.5f;
 
     private static readonly Dictionary<PrototypeTrapType, AudioClip> Clips = new();
     private static readonly Dictionary<Loop, AudioClip> Loops = new();
@@ -32,7 +34,7 @@ public static class PrototypeTrapSounds
     public static void Play(PrototypeTrapType type)
     {
         if (!Clips.TryGetValue(type, out var clip) || clip == null) Clips[type] = clip = Build(type);
-        PrototypeSfx.Play(clip, MusicVolume);
+        PrototypeSfx.Play(clip, TrapVolume);
     }
 
     private static AudioClip mimicClip;

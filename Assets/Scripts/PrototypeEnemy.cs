@@ -22,7 +22,7 @@ public sealed class PrototypeEnemy : MonoBehaviour
     [SerializeField] private int minAttackDamage = 1;
     [SerializeField] private int maxAttackDamage = 1;
     // Goo: touching it hurts a fixed amount (armor does not help) once per interval.
-    [SerializeField] private int bossContactDamage = 2;
+    [SerializeField] private int bossContactDamage = 3;
     [SerializeField] private float bossContactInterval = 1f;
     [Tooltip("Hits on this enemy are reduced by a random 0..defense, never below 1.")]
     [SerializeField] private int defense;
@@ -327,8 +327,8 @@ public sealed class PrototypeEnemy : MonoBehaviour
         chaseSpeed = 6f; // 2x the original 3
         // Reaches to the edge of its big model, not just its small body.
         attackRange = 4.2f;
-        // Charge damage stays fixed at 2. Contact: 2 damage every second while the ranger is close.
-        attackDamage = 2;
+        // Toughened: contact 3 damage every second while the ranger is close (was 2).
+        attackDamage = 3;
         attackCooldown = bossContactInterval;
         WakeUp();
         charge = gameObject.AddComponent<PrototypeGooCharge>();
@@ -360,6 +360,21 @@ public sealed class PrototypeEnemy : MonoBehaviour
         {
             enemyRenderer.material.color = awakeColor;
         }
+    }
+
+    /// <summary>
+    /// Heard a noise (an alarm trap): wakes and heads for where it came from. It is not
+    /// hunting the ranger yet; if it sees the ranger on the way it gives chase as usual, and if
+    /// it reaches the spot and finds nothing it goes back to wandering.
+    /// </summary>
+    public void InvestigateNoise(Vector3 source)
+    {
+        if (!IsAlive) return;
+        WakeUp();
+        noticedPlayer = true;
+        lastSeenPlayer = PrototypeLevelGenerator.WorldToGrid(source);
+        RebuildPath(PrototypeLevelGenerator.WorldToGrid(transform.position), lastSeenPlayer);
+        nextRepathTime = Time.time + repathInterval;
     }
 
     public void AlertTo(PrototypePlayerMovement target)

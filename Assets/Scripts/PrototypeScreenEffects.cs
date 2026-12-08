@@ -25,6 +25,9 @@ public sealed class PrototypeScreenEffects : MonoBehaviour
         public float Shake;
     }
 
+    [Tooltip("Scales every effect's tint and edges, so they stay out of the way.")]
+    [SerializeField, Range(0f, 1f)] private float opacity = 0.5f;
+
     private static PrototypeScreenEffects instance;
     private static Texture2D vignette;
     private static Texture2D white;
@@ -76,12 +79,12 @@ public sealed class PrototypeScreenEffects : MonoBehaviour
         var screen = new Rect(0f, 0f, Screen.width, Screen.height);
 
         var tint = look.Color;
-        tint.a = look.Tint * (look.Flicker ? strength * strength : strength);
+        tint.a = look.Tint * (look.Flicker ? strength * strength : strength) * opacity;
         GUI.color = tint;
         GUI.DrawTexture(screen, white);
 
         var edges = look.Color;
-        edges.a = look.Edges * strength;
+        edges.a = look.Edges * strength * opacity;
         GUI.color = edges;
         // Squeeze: draw the vignette smaller (thicker edges) early on, then let it open.
         var squeeze = look.Squeeze ? Mathf.Sin(Mathf.Min(1f, progress * 2f) * Mathf.PI) * 0.18f : 0f;

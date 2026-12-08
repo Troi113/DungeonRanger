@@ -11,8 +11,8 @@ public static class PrototypeSpiritBow
     public const string ItemId = "ranger_bow";
     public const int MaxLevel = 10;
 
-    /// <summary>Hits needed for the next level: 10, 15, 20, ...</summary>
-    public static int ExperienceToLevel(int level) => 10 + 5 * level;
+    /// <summary>Hits needed for the next level: 30, 45, 60, ... (3x the old 10, 15, 20).</summary>
+    public static int ExperienceToLevel(int level) => 3 * (10 + 5 * level);
 
     public static PrototypeInventoryItem Find(PrototypeInventory inventory)
     {

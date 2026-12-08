@@ -52,13 +52,13 @@ public static class PrototypeMobs
         new Color(0.95f, 0.9f, 0.9f), new Vector3(1f, 1.7f, 1.5f),
         true, PrototypeStatusEffectType.Bleeding, 0.5f, 3f, "Rat1");
 
-    // Goo keeps its existing health, size, and charge; these add a damage range, defense, and ooze.
-    public static readonly MobData Goo = new("goo", "Goo", 18, 1, 3, 1,
+    // Goo: toughened from 18 health and 1 armor; same size, charge and ooze.
+    public static readonly MobData Goo = new("goo", "Goo", 28, 2, 4, 2,
         new Color(0.2f, 0.75f, 0.35f), new Vector3(9f, 6f, 9f),
         true, PrototypeStatusEffectType.Oozed, 0.33f, 5f);
 
-    // Pixel Dungeon's gnoll scout (HT 12, 2-5 damage, armor 2), scaled down like the rats.
-    public static readonly MobData Gnoll = new("gnoll", "Gnoll Scout", 6, 1, 3, 2,
+    // Pixel Dungeon's gnoll scout (HT 12, 2-5 damage, armor 2), scaled down like the rats, then a bit tougher.
+    public static readonly MobData Gnoll = new("gnoll", "Gnoll Scout", 8, 1, 4, 2,
         new Color(0.62f, 0.5f, 0.32f), new Vector3(1.3f, 2.4f, 1.3f), modelName: "gnoll");
 
     /// <summary>

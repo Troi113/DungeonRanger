@@ -48,7 +48,7 @@ public static class PrototypeDungeonStains
 
         if (extraBlood != null)
             foreach (var spot in extraBlood)
-                FlatQuad(spot + Offset(random, 0.4f), Lerp(random, 1.8f, 2.8f), Turn(random), Splat, 1f);
+                FlatQuad(spot + Offset(random, 0.3f), Lerp(random, 1.2f, 1.8f), Turn(random), Splat, 1f);
 
         foreach (var child in floorRoot.GetComponentsInChildren<Transform>(true))
         {

@@ -3,7 +3,7 @@ using UnityEngine;
 /// <summary>
 /// Presentation only: looping hiss for toxic and paralytic gas, and crackle for electricity,
 /// whose loudness follows how much of that blob is on the floor: loud while a cloud is thick,
-/// fading as it thins, silent once it is gone. Loudest at the music's volume.
+/// fading as it thins, silent once it is gone. Loudest at the trap volume (half the music's).
 /// Sits on the same object as PrototypeBlobs.
 /// </summary>
 [RequireComponent(typeof(PrototypeBlobs))]
@@ -39,7 +39,7 @@ public sealed class PrototypeBlobSounds : MonoBehaviour
         for (var i = 0; i < Kinds.Length; i++)
         {
             var full = Kinds[i] == PrototypeBlobs.Kind.Electricity ? fullElectricityAmount : fullGasAmount;
-            var target = PrototypeTrapSounds.MusicVolume * Mathf.Sqrt(Mathf.Clamp01(blobs.Volume(Kinds[i]) / full));
+            var target = PrototypeTrapSounds.TrapVolume * Mathf.Sqrt(Mathf.Clamp01(blobs.Volume(Kinds[i]) / full));
             var source = sources[i];
             source.volume = Mathf.MoveTowards(source.volume, target, fadeSpeed * Time.unscaledDeltaTime);
             if (source.volume > 0.001f && !source.isPlaying)

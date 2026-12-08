@@ -15,6 +15,8 @@ public static class PrototypeDungeonRemains
     private const int MaxRemains = 6;
     private const float WallFace = 0.32f;
     private const float Limb = 0.17f;
+    // Remains are modelled at a large human size and shrunk to match the ranger's proportions.
+    private const float BodyScale = 0.6f;
 
     private enum Pose { Seated, Sprawled, Pile, Skull }
 
@@ -82,19 +84,19 @@ public static class PrototypeDungeonRemains
             switch (pose)
             {
                 case Pose.Seated:
-                    SetFrame(wallPoint + forward * 1f + Side(forward) * Lerp(random, -0.8f, 0.8f), forward, jitter * 0.5f);
+                    SetFrame(wallPoint + (forward * 1f + Side(forward) * Lerp(random, -0.8f, 0.8f)) * BodyScale, forward, jitter * 0.5f);
                     Seated(random);
                     break;
                 case Pose.Sprawled:
-                    SetFrame(center + Offset(random, 0.4f), forward, 90f + jitter + (random.Next(2) == 0 ? 180f : 0f));
+                    SetFrame(center + Offset(random, 0.4f) * BodyScale, forward, 90f + jitter + (random.Next(2) == 0 ? 180f : 0f));
                     Sprawled(random);
                     break;
                 case Pose.Pile:
-                    SetFrame(wallPoint + forward * 1.3f, forward, jitter * 3f);
+                    SetFrame(wallPoint + forward * (1.3f * BodyScale), forward, jitter * 3f);
                     Pile(random);
                     break;
                 default:
-                    SetFrame(center + Offset(random, 0.8f), forward, jitter * 6f);
+                    SetFrame(center + Offset(random, 0.8f) * BodyScale, forward, jitter * 6f);
                     Skull(new Vector3(0f, 0.42f, 0f), Quaternion.Euler(-10f, (float)random.NextDouble() * 360f, 20f), 1f);
                     Bone(new Vector3(-0.9f, 0.1f, 0.5f), new Vector3(0.4f, 0.1f, 1.3f), Limb);
                     break;
@@ -252,7 +254,7 @@ public static class PrototypeDungeonRemains
         list.Add(new CombineInstance { mesh = mesh, transform = frame * Matrix4x4.TRS(position, rotation, scale) });
 
     private static void SetFrame(Vector3 origin, Vector3 forward, float extraYaw) =>
-        frame = Matrix4x4.TRS(new Vector3(origin.x, 0f, origin.z), Quaternion.LookRotation(forward) * Quaternion.Euler(0f, extraYaw, 0f), Vector3.one);
+        frame = Matrix4x4.TRS(new Vector3(origin.x, 0f, origin.z), Quaternion.LookRotation(forward) * Quaternion.Euler(0f, extraYaw, 0f), Vector3.one * BodyScale);
 
     private static void Build(Transform floorRoot, string name, List<CombineInstance> parts, Material material)
     {
