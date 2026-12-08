@@ -67,6 +67,8 @@ public sealed class PrototypeEnemySave
     public float X;
     public float Z;
     public bool Awake;
+    /// <summary>Set for creatures from a summoning trap (their mob id); empty for generated enemies.</summary>
+    public string Mob;
 }
 
 /// <summary>Differences from a floor's freshly generated state.</summary>

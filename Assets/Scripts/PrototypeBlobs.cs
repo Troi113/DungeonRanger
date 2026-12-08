@@ -13,19 +13,25 @@ using UnityEngine;
 ///   Fire: each burning cell loses 1 per tick and sets anyone in it on fire. Wooden doors are the
 ///     only flammable things: fire on either side of a doorway sets its door alight.
 ///   Freezing: puts out fire in a cell (no frost source exists yet).
+///   Electricity (after Shattered Pixel Dungeon's Electricity, from lightning traps): each charged
+///     cell loses 1 per tick; it does not drift like gas, but water conducts it into neighboring
+///     water cells. Anyone in it takes 1-2 damage per tick. Drawn as blue-white sparks.
 /// </summary>
 public sealed class PrototypeBlobs : MonoBehaviour
 {
-    public enum Kind { ToxicGas, ParalyticGas, Fire }
+    public enum Kind { ToxicGas, ParalyticGas, Fire, Electricity }
+    private const int KindCount = 4;
 
     [SerializeField] private float tickSeconds = 0.5f;
 
     public static PrototypeBlobs Active { get; private set; }
 
     private const int Size = PrototypeLevelGenerator.Width;
-    private readonly int[][] cur = { new int[Size * Size], new int[Size * Size], new int[Size * Size] };
-    private readonly int[][] off = { new int[Size * Size], new int[Size * Size], new int[Size * Size] };
-    private readonly int[] volume = new int[3];
+    private readonly int[][] cur = { new int[Size * Size], new int[Size * Size], new int[Size * Size], new int[Size * Size] };
+    private readonly int[][] off = { new int[Size * Size], new int[Size * Size], new int[Size * Size], new int[Size * Size] };
+    private readonly int[] volume = new int[KindCount];
+    private PrototypeSewerWater water;
+    private bool waterLooked;
     private bool[] open;
     private HashSet<long> blockedEdges;
     private int floorNumber = 1;
@@ -67,6 +73,18 @@ public sealed class PrototypeBlobs : MonoBehaviour
         volume[k] += amount;
     }
 
+    /// <summary>Electricity on a cell and its open neighbors (lightning traps).</summary>
+    public void SeedArea(Kind kind, Vector3 world, int amount, int radius = 1)
+    {
+        var center = PrototypeLevelGenerator.WorldToGrid(world);
+        for (var dx = -radius; dx <= radius; dx++)
+        for (var dy = -radius; dy <= radius; dy++)
+            Seed(kind, center + new Vector2Int(dx, dy), amount);
+    }
+
+    /// <summary>Total amount of this blob on the floor (sounds follow it).</summary>
+    public int Volume(Kind kind) => volume[(int)kind];
+
     /// <summary>Fire on a cell and its open neighbors (Liquid Flame, fire traps).</summary>
     public void SeedFireArea(Vector3 world, int amount, int radius = 1)
     {
@@ -99,11 +117,12 @@ public sealed class PrototypeBlobs : MonoBehaviour
         timer += Time.deltaTime;
         if (timer < tickSeconds) return;
         timer -= tickSeconds;
-        if (volume[0] + volume[1] + volume[2] <= 0) { UpdateFireLight(); return; }
+        if (volume[0] + volume[1] + volume[2] + volume[3] <= 0) { UpdateFireLight(); return; }
 
         EvolveGas((int)Kind.ToxicGas);
         EvolveGas((int)Kind.ParalyticGas);
         EvolveFire();
+        EvolveElectricity();
         IgniteDoors();
         ToxicCancelsParalytic();
         AffectCharacters();
@@ -160,6 +179,46 @@ public sealed class PrototypeBlobs : MonoBehaviour
         }
     }
 
+    /// <summary>Electricity fades by 1 per tick and runs through water into neighboring water cells.</summary>
+    private void EvolveElectricity()
+    {
+        var k = (int)Kind.Electricity;
+        if (volume[k] <= 0) return;
+        if (!waterLooked)
+        {
+            waterLooked = true;
+            water = GetComponentInChildren<PrototypeSewerWater>(true);
+        }
+        var c = cur[k];
+        var o = off[k];
+        System.Array.Copy(c, o, c.Length);
+        if (water != null)
+            for (var i = 0; i < c.Length; i++)
+            {
+                if (c[i] <= 1) continue;
+                var cell = new Vector2Int(i % Size, i / Size);
+                if (!water.HasWater(cell)) continue;
+                foreach (var step in Steps)
+                {
+                    var next = cell + step;
+                    if (!InGrid(next) || !open[Index(next)] || !water.HasWater(next)) continue;
+                    if (blockedEdges.Contains(PrototypeLevelGenerator.EdgeKey(cell, next))) continue;
+                    var n = Index(next);
+                    o[n] = Mathf.Max(o[n], c[i] - 1);
+                }
+            }
+        volume[k] = 0;
+        for (var i = 0; i < o.Length; i++)
+        {
+            if (o[i] > 0) o[i]--;
+            volume[k] += o[i];
+        }
+        cur[k] = o;
+        off[k] = c;
+    }
+
+    private static readonly Vector2Int[] Steps = { Vector2Int.right, Vector2Int.left, Vector2Int.up, Vector2Int.down };
+
     /// <summary>Fire next to a wooden door sets it alight.</summary>
     private void IgniteDoors()
     {
@@ -202,6 +261,11 @@ public sealed class PrototypeBlobs : MonoBehaviour
                 if (cur[(int)Kind.ToxicGas][i] > 0) stats.TakeDamage(ToxicDamage(stats.MaxHealth));
                 if (cur[(int)Kind.ParalyticGas][i] > 0) statuses?.Apply(PrototypeStatusEffectType.Paralyzed, tickSeconds * 2f);
                 if (cur[(int)Kind.Fire][i] > 0) statuses?.Ignite();
+                if (cur[(int)Kind.Electricity][i] > 0)
+                {
+                    stats.TakeDamage(Random.Range(1, 3));
+                    PrototypeGameLog.Add("You are shocked by electricity!");
+                }
             }
         }
 
@@ -222,6 +286,7 @@ public sealed class PrototypeBlobs : MonoBehaviour
                 if (enemy.IsBoss) damage /= 2;
             }
             if (cur[(int)Kind.Fire][i] > 0) damage += 1;
+            if (cur[(int)Kind.Electricity][i] > 0) damage += Random.Range(1, 3);
             if (damage > 0) enemy.TakeDamage(damage);
         }
     }
@@ -236,10 +301,11 @@ public sealed class PrototypeBlobs : MonoBehaviour
 
     private void BuildEmitters()
     {
-        emitters = new ParticleSystem[3];
+        emitters = new ParticleSystem[KindCount];
         emitters[0] = MakeEmitter("Toxic_Gas", new Color(0.45f, 0.85f, 0.25f, 0.35f), 2.6f, 1.4f, 0.4f);
         emitters[1] = MakeEmitter("Paralytic_Gas", new Color(1f, 0.85f, 0.35f, 0.35f), 2.6f, 1.4f, 0.4f);
         emitters[2] = MakeEmitter("Fire", new Color(1f, 0.55f, 0.15f, 0.9f), 1.1f, 0.6f, 2.5f);
+        emitters[3] = MakeEmitter("Electricity", new Color(0.7f, 0.9f, 1f, 1f), 0.35f, 0.25f, 0f);
         fireLight = new GameObject("Fire_Light").AddComponent<Light>();
         fireLight.transform.SetParent(transform, false);
         fireLight.type = LightType.Point;
@@ -298,7 +364,7 @@ public sealed class PrototypeBlobs : MonoBehaviour
     private void EmitVisuals()
     {
         var tile = PrototypeLevelGenerator.TileSize;
-        for (var k = 0; k < 3; k++)
+        for (var k = 0; k < KindCount; k++)
         {
             if (volume[k] <= 0) continue;
             var c = cur[k];
@@ -306,12 +372,12 @@ public sealed class PrototypeBlobs : MonoBehaviour
             {
                 if (c[i] <= 0) continue;
                 var center = PrototypeLevelGenerator.GridToWorld(new Vector2Int(i % Size, i / Size), 0f);
-                var count = k == (int)Kind.Fire ? 4 : Mathf.Clamp(1 + c[i] / 25, 1, 3);
+                var count = k == (int)Kind.Fire ? 4 : k == (int)Kind.Electricity ? 6 : Mathf.Clamp(1 + c[i] / 25, 1, 3);
                 for (var n = 0; n < count; n++)
                 {
                     var p = new ParticleSystem.EmitParams
                     {
-                        position = center + new Vector3(Random.Range(-0.45f, 0.45f) * tile, Random.Range(0.3f, k == (int)Kind.Fire ? 0.8f : 2.2f), Random.Range(-0.45f, 0.45f) * tile),
+                        position = center + new Vector3(Random.Range(-0.45f, 0.45f) * tile, Random.Range(0.3f, k == (int)Kind.Fire ? 0.8f : k == (int)Kind.Electricity ? 1.4f : 2.2f), Random.Range(-0.45f, 0.45f) * tile),
                         applyShapeToPosition = false
                     };
                     emitters[k].Emit(p, 1);

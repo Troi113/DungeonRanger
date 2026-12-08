@@ -18,6 +18,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         public PrototypeChest Chest;
         public PrototypeChest GoldChest;
         public PrototypeFogOfWar Fog;
+        public PrototypeLevelGenerator.Layout Layout;
     }
 
     // Rat models are drawn well beyond their hit box (2x the earlier 1.4x) so they read clearly from the camera.
@@ -307,7 +308,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
             treasureRing);
 
         PrototypeDungeonDressing.Apply(floorRoot.transform, seed);
-        var state = new FloorState { Root = floorRoot, UpPosition = layout.PlayerSpawn, DownPosition = layout.ExitSpawn };
+        var state = new FloorState { Root = floorRoot, UpPosition = layout.PlayerSpawn, DownPosition = layout.ExitSpawn, Layout = layout };
         floors.Add(floorNumber, state);
         var walkable = new HashSet<Vector2Int>(layout.WalkableCells);
         CreateStairs(layout.PlayerSpawn, false, walkable);
@@ -370,6 +371,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         // or (sometimes) opens a door into their room; there is no timed waking any more.
         // Pixel Dungeon blobs (gas and fire) live on this floor's grid.
         floorRoot.AddComponent<PrototypeBlobs>().Initialize(layout.WalkableCells, layout.BlockedEdges, floorNumber);
+        floorRoot.AddComponent<PrototypeBlobSounds>();
         state.Fog = floorRoot.AddComponent<PrototypeFogOfWar>();
         state.Fog.Initialize(player, layout.WalkableCells, floorRoot.transform, layout.BlockedEdges, layout.RoomBounds);
         if (saved != null) state.Fog.RestoreExplored(DecodeCells(saved.VisitedCells), DecodeCells(saved.MappedCells));
@@ -459,7 +461,8 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
                 Health = alive ? enemy.CurrentHealth : 0,
                 X = alive ? enemy.transform.position.x : 0f,
                 Z = alive ? enemy.transform.position.z : 0f,
-                Awake = alive && enemy.IsAwake
+                Awake = alive && enemy.IsAwake,
+                Mob = enemy != null && enemy.TryGetComponent<PrototypeSummoned>(out var summoned) ? summoned.MobId : null
             });
         }
 
@@ -563,10 +566,22 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
             Destroy(state.GeneratedPickups[index].gameObject);
         }
 
-        for (var i = 0; i < state.Enemies.Count && i < saved.Enemies.Count; i++)
+        // Generated enemies match saved entries in order; summoned ones (with a Mob id) are recreated.
+        var generatedCount = state.Enemies.Count;
+        var generatedIndex = 0;
+        var summonedEnemies = new List<PrototypeEnemy>();
+        foreach (var enemySave in saved.Enemies)
         {
-            var enemy = state.Enemies[i];
-            var enemySave = saved.Enemies[i];
+            if (!string.IsNullOrEmpty(enemySave.Mob))
+            {
+                if (!enemySave.Alive) continue;
+                var summoned = CreateSummoned(state, new Vector3(enemySave.X, 0f, enemySave.Z), enemySave.Mob);
+                summoned.RestoreState(enemySave.Health, new Vector3(enemySave.X, 0f, enemySave.Z), enemySave.Awake);
+                summonedEnemies.Add(summoned);
+                continue;
+            }
+            if (generatedIndex >= generatedCount) continue;
+            var enemy = state.Enemies[generatedIndex++];
             if (enemySave.Alive)
             {
                 enemy.RestoreState(enemySave.Health, new Vector3(enemySave.X, 0f, enemySave.Z), enemySave.Awake);
@@ -576,6 +591,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
             Destroy(enemy.gameObject);
         }
         state.Enemies.RemoveAll(enemy => enemy == null || !enemy.gameObject.activeSelf);
+        state.Enemies.AddRange(summonedEnemies);
 
         for (var i = 0; i < state.Traps.Length; i++)
             state.Traps[i].RestoreState(saved.ActivatedTraps.Contains(i), saved.RevealedTraps.Contains(i));
@@ -647,6 +663,66 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         controller.enabled = false;
         player.transform.position = new Vector3(position.x, 1f, position.z);
         controller.enabled = true;
+    }
+
+    /// <summary>
+    /// A summoning trap went off at `center`: up to `count` creatures (rats, now and then an albino
+    /// rat) appear, awake, on free cells around it that can be walked to without crossing a wall
+    /// or closed door (nearest first, at most two steps away). Returns how many appeared.
+    /// </summary>
+    public int SummonAround(Vector3 center, int count)
+    {
+        if (!floors.TryGetValue(Floor, out var state) || state.Layout == null || floorRoot == null) return 0;
+        var walkable = new HashSet<Vector2Int>(state.Layout.WalkableCells);
+        var start = PrototypeLevelGenerator.WorldToGrid(center);
+        var taken = new HashSet<Vector2Int> { start };
+        if (player != null) taken.Add(PrototypeLevelGenerator.WorldToGrid(player.transform.position));
+        foreach (var enemy in state.Enemies)
+            if (enemy != null && enemy.IsAlive) taken.Add(PrototypeLevelGenerator.WorldToGrid(enemy.transform.position));
+
+        // Breadth-first from the trap, two steps out, through open edges only; shuffled per ring.
+        var frontier = new List<Vector2Int> { start };
+        var seen = new HashSet<Vector2Int> { start };
+        var cells = new List<Vector2Int>();
+        for (var depth = 0; depth < 2 && cells.Count < count; depth++)
+        {
+            var next = new List<Vector2Int>();
+            foreach (var cell in frontier)
+                foreach (var step in StairDirections)
+                {
+                    var to = cell + step;
+                    if (!walkable.Contains(to) || !seen.Add(to)) continue;
+                    if (state.Layout.BlockedEdges.Contains(PrototypeLevelGenerator.EdgeKey(cell, to)) || PrototypeDoor.IsClosedEdge(cell, to)) continue;
+                    next.Add(to);
+                }
+            for (var i = next.Count - 1; i > 0; i--)
+            {
+                var j = Random.Range(0, i + 1);
+                (next[i], next[j]) = (next[j], next[i]);
+            }
+            foreach (var cell in next) if (!taken.Contains(cell) && cells.Count < count) cells.Add(cell);
+            frontier = next;
+        }
+
+        foreach (var cell in cells)
+        {
+            var data = Random.value < albinoRatChance ? PrototypeMobs.AlbinoRat : PrototypeMobs.Rat;
+            var enemy = CreateSummoned(state, PrototypeLevelGenerator.GridToWorld(cell, 0f), data.Id);
+            enemy.WakeUp();
+            PrototypeSummonAppear.Play(enemy.gameObject);
+            state.Enemies.Add(enemy);
+        }
+        return cells.Count;
+    }
+
+    private PrototypeEnemy CreateSummoned(FloorState state, Vector3 position, string mobId)
+    {
+        var data = mobId == PrototypeMobs.AlbinoRat.Id ? PrototypeMobs.AlbinoRat : PrototypeMobs.Rat;
+        var enemy = CreateEnemy(position, state.Layout, Random.Range(1, int.MaxValue), false, data);
+        enemy.gameObject.AddComponent<PrototypeSummoned>().MobId = data.Id;
+        // The floor's fog only knows the enemies it found when it was set up.
+        enemy.gameObject.AddComponent<PrototypeFogVisibility>();
+        return enemy;
     }
 
     private PrototypeEnemy CreateEnemy(Vector3 position, PrototypeLevelGenerator.Layout layout, int seed, bool boss, PrototypeMobs.MobData data,

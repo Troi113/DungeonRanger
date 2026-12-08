@@ -31,6 +31,7 @@ public sealed class PrototypeTrap : MonoBehaviour
     private bool isHidden;
     private Renderer[] visualRenderers;
     private Color trapColor;
+    private PrototypeTrapPop pop;
 
     public bool IsActivated { get; private set; }
     public bool IsHidden => isHidden && !IsActivated;
@@ -44,6 +45,8 @@ public sealed class PrototypeTrap : MonoBehaviour
         isHidden = hidden;
         trapColor = color;
         visualRenderers = visualRoot.GetComponentsInChildren<Renderer>(true);
+        pop = visualRoot.gameObject.AddComponent<PrototypeTrapPop>();
+        pop.enabled = false;
         SetVisualState(!hidden, false);
     }
 
@@ -91,9 +94,9 @@ public sealed class PrototypeTrap : MonoBehaviour
         PrototypeTrapType.ParalyticGas => "Paralytic gas spreads out.",
         PrototypeTrapType.PoisonDart => "A dart poisons you.",
         PrototypeTrapType.Alarm => "A loud alarm wakes the whole floor.",
-        PrototypeTrapType.Lightning => "Lightning strikes you.",
+        PrototypeTrapType.Lightning => "Lightning strikes you, and the ground crackles with electricity.",
         PrototypeTrapType.Gripping => "Jaws grip your legs.",
-        PrototypeTrapType.Summoning => "Something nearby wakes up.",
+        PrototypeTrapType.Summoning => "Creatures appear out of nowhere around you!",
         _ => ""
     };
 
@@ -201,8 +204,9 @@ public sealed class PrototypeTrap : MonoBehaviour
         if (wasHidden) PlayRevealAnimation();
         PrototypeGameLog.Add($"A thrown item sets off a {TrapName} trap.");
         PrototypeTrapSounds.Play(trapType);
+        Animate();
         if (trapType == PrototypeTrapType.Alarm) WakeAllEnemies();
-        else if (trapType == PrototypeTrapType.Summoning) WakeOneEnemy();
+        else if (trapType == PrototypeTrapType.Summoning) Summon();
         else SeedBlob();
         return true;
     }
@@ -222,6 +226,7 @@ public sealed class PrototypeTrap : MonoBehaviour
             case PrototypeTrapType.ToxicGas: blobs.Seed(PrototypeBlobs.Kind.ToxicGas, transform.position, 300 + 20 * floor); return true;
             case PrototypeTrapType.ParalyticGas: blobs.Seed(PrototypeBlobs.Kind.ParalyticGas, transform.position, 80 + 5 * floor); return true;
             case PrototypeTrapType.Fire: blobs.SeedFireArea(transform.position, 4); return true;
+            case PrototypeTrapType.Lightning: blobs.SeedArea(PrototypeBlobs.Kind.Electricity, transform.position, 5); return true;
             default: return false;
         }
     }
@@ -247,6 +252,7 @@ public sealed class PrototypeTrap : MonoBehaviour
         PrototypeGameLog.Add($"You step on a {TrapName} trap! {TrapEffect}");
         PrototypeTrapSounds.Play(trapType);
         PrototypeScreenEffects.Trap(trapType);
+        Animate();
         switch (trapType)
         {
             // Gas and fire traps release spreading blobs; the old instant effects are fallbacks.
@@ -268,14 +274,32 @@ public sealed class PrototypeTrap : MonoBehaviour
                 break;
             case PrototypeTrapType.Lightning:
                 stats.TakeDamage(4);
+                // The charge lingers on the trap and around it (and runs through water).
+                SeedBlob();
                 break;
             case PrototypeTrapType.Gripping:
                 statuses?.Apply(PrototypeStatusEffectType.Gripped, 5f);
                 break;
             case PrototypeTrapType.Summoning:
-                WakeOneEnemy();
+                Summon();
                 break;
         }
+    }
+
+    /// <summary>The squeeze-and-puff bounce, plus the alarm's red sound waves.</summary>
+    private void Animate()
+    {
+        if (pop != null) pop.Play();
+        if (trapType == PrototypeTrapType.Alarm) PrototypeAlarmWaves.Play(transform.position);
+    }
+
+    /// <summary>Summoning (after PD's SummoningTrap): creatures appear right around the trap, awake.</summary>
+    private void Summon()
+    {
+        var run = FindAnyObjectByType<PrototypeDungeonRun>();
+        var summoned = run != null ? run.SummonAround(transform.position, Random.value < 0.3f ? 3 : 2) : 0;
+        // Off the dungeon run (test scenes), fall back to waking a sleeper.
+        if (summoned == 0 && run == null) WakeOneEnemy();
     }
 
     private void SetVisualState(bool visible, bool activated)
