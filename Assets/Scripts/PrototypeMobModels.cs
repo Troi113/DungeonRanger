@@ -24,6 +24,9 @@ public static class PrototypeMobModels
     /// </summary>
     public static GameObject Create(string modelName, Transform parent, float length, float floorY)
     {
+        // Built from primitives rather than the Rat Pack.
+        if (modelName == "gnoll") return PrototypeGnollModel.Create(parent, floorY);
+        if (modelName == "mimic") return PrototypeMimicModel.Create(parent, floorY);
         if (string.IsNullOrEmpty(modelName) || !Load()) return null;
         var source = pack.transform.Find(modelName);
         if (source == null)

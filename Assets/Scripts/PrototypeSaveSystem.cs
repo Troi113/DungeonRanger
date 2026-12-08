@@ -86,6 +86,8 @@ public sealed class PrototypeFloorSave
     public List<int> FoundDoors = new();
     public bool ChestOpened;
     public bool GoldChestOpened;
+    // The floor's mimic chest has sprung (the mimic is saved with the summoned enemies).
+    public bool MimicSprung;
     // Indexes of locked (treasure room) doors the ranger has unlocked.
     public List<int> UnlockedDoors = new();
     // Keys found on this floor and not yet used: regular, silver, gold.

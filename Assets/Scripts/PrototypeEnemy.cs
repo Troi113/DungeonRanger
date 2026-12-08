@@ -57,12 +57,21 @@ public sealed class PrototypeEnemy : MonoBehaviour
     public event Action Defeated;
     /// <summary>Raised whenever the enemy takes damage and survives or dies.</summary>
     public event Action Damaged;
+    /// <summary>Raised when this enemy strikes at the ranger (presentation hooks: bites, chomps, swings).</summary>
+    public event Action Attacked;
     private Renderer[] extraRenderers;
 
     /// <summary>Extra renderers (e.g. a face) that follow this enemy's fog visibility.</summary>
     public void AttachExtraRenderers(Renderer[] renderers)
     {
-        extraRenderers = renderers;
+        if (extraRenderers == null || extraRenderers.Length == 0) extraRenderers = renderers;
+        else
+        {
+            var all = new Renderer[extraRenderers.Length + renderers.Length];
+            extraRenderers.CopyTo(all, 0);
+            renderers.CopyTo(all, extraRenderers.Length);
+            extraRenderers = all;
+        }
         SetVisible(IsVisible);
     }
 
@@ -312,7 +321,8 @@ public sealed class PrototypeEnemy : MonoBehaviour
         health = Mathf.Max(1, bossHealth);
         maxHealth = health;
         hasTakenDamage = false;
-        awakeColor = new Color(0.2f, 0.75f, 0.35f);
+        // A little see-through (PrototypeGooFace makes the body material transparent).
+        awakeColor = new Color(0.2f, 0.75f, 0.35f, 0.72f);
         patrolSpeed = 5f; // 2x the original 2.5
         chaseSpeed = 6f; // 2x the original 3
         // Reaches to the edge of its big model, not just its small body.
@@ -375,6 +385,7 @@ public sealed class PrototypeEnemy : MonoBehaviour
         toPlayer.y = 0f;
         if (toPlayer.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(toPlayer, Vector3.up);
         if (walkMotion != null) walkMotion.PlayBite();
+        Attacked?.Invoke();
         var stats = player.GetComponent<PrototypePlayerStats>();
         if (stats == null) return;
         if (playerInventory == null) playerInventory = player.GetComponent<PrototypeInventory>();

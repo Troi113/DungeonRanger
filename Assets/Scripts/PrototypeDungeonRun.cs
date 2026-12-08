@@ -19,6 +19,11 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         public PrototypeChest GoldChest;
         public PrototypeFogOfWar Fog;
         public PrototypeLevelGenerator.Layout Layout;
+        public int Number;
+        // A chest that is really a mimic (at most one per floor), and what it holds.
+        public PrototypeMimicChest MimicChest;
+        public PrototypeInventoryItem MimicLoot;
+        public bool MimicSprung;
     }
 
     // Rat models are drawn well beyond their hit box (2x the earlier 1.4x) so they read clearly from the camera.
@@ -35,6 +40,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
 
     [Tooltip("Chance that a generated rat is an albino rat (Pixel Dungeon uses 1 in 30).")]
     [SerializeField, Range(0f, 1f)] private float albinoRatChance = 1f / 30f;
+    [SerializeField, Range(0f, 1f)] private float mimicChance = 0.35f;
     // Share of regular enemies that start awake and wandering (the rest sleep).
     [SerializeField, Range(0f, 1f)] private float wanderingChance = 0.2f;
     // Share of doors (outside the starting room, floors 1-4) generated hidden.
@@ -189,7 +195,14 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
     {
         var stats = player != null ? player.GetComponent<PrototypePlayerStats>() : null;
         if (stats == null) return;
-        var experience = data.Id == "goo" ? 10 : stats.Level <= 5 ? 1 : 0;
+        // Pixel Dungeon EXP and max level: rat 1 (to level 5), gnoll 2 (to 8), mimic 2 + 2 * (depth - 1) / 5.
+        var experience = data.Id switch
+        {
+            "goo" => 10,
+            "gnoll" => stats.Level <= 8 ? 2 : 0,
+            "mimic" => 2 + 2 * (Floor - 1) / 5,
+            _ => stats.Level <= 5 ? 1 : 0
+        };
         if (stats.EarnExperience(experience) > 0)
         {
             var talents = player.GetComponent<PrototypeTalents>();
@@ -203,6 +216,8 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
     {
         "goo" => 500,
         "albino_rat" => 30,
+        "gnoll" => 20,
+        "mimic" => 50,
         _ => 10
     };
 
@@ -308,7 +323,8 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
             treasureRing);
 
         PrototypeDungeonDressing.Apply(floorRoot.transform, seed);
-        var state = new FloorState { Root = floorRoot, UpPosition = layout.PlayerSpawn, DownPosition = layout.ExitSpawn, Layout = layout };
+        var state = new FloorState { Root = floorRoot, UpPosition = layout.PlayerSpawn, DownPosition = layout.ExitSpawn, Layout = layout,
+            Number = floorNumber };
         floors.Add(floorNumber, state);
         var walkable = new HashSet<Vector2Int>(layout.WalkableCells);
         CreateStairs(layout.PlayerSpawn, false, walkable);
@@ -324,6 +340,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         if (floorNumber < 5) HideDoors(layout, seed);
 
         if (floorNumber < 5) CreateSewerWater(floorNumber, seed, layout, state);
+        if (floorNumber < 5) PlaceMimic(state, seed);
 
         if (floorNumber < 5)
         {
@@ -332,7 +349,8 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
             var wanderRandom = new System.Random(seed + 78);
             foreach (var position in layout.EnemySpawns)
             {
-                var data = mobRandom.NextDouble() < albinoRatChance ? PrototypeMobs.AlbinoRat : PrototypeMobs.Rat;
+                // Pixel Dungeon's bestiary: rats, and gnolls from floor 2.
+                var data = PrototypeMobs.ForFloor(floorNumber, mobRandom, albinoRatChance);
                 var enemy = CreateEnemy(position, layout, seed + state.Enemies.Count, false, data);
                 if (wanderRandom.NextDouble() < wanderingChance) enemy.WakeUp();
                 state.Enemies.Add(enemy);
@@ -363,6 +381,9 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         // Sewer life (presentation only): moss and algae, fireflies and beetles.
         PrototypeSewerMoss.Create(floorRoot.transform, layout.WalkableCells, seed);
         PrototypeSewerCritters.Create(floorRoot.transform, layout.RoomBounds, seed);
+        // Those who never got out: remains along the walls, old blood and claw marks.
+        var bloodSpots = PrototypeDungeonRemains.Create(floorRoot.transform, layout, seed);
+        PrototypeDungeonStains.Create(floorRoot.transform, layout.WalkableCells, seed, bloodSpots);
 
         // Saved changes are applied before fog and the wake director collect their enemies.
         if (saved != null) ApplyFloorSave(state, saved);
@@ -482,6 +503,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
 
         save.ChestOpened = state.Chest != null && state.Chest.IsOpened;
         save.GoldChestOpened = state.GoldChest != null && state.GoldChest.IsOpened;
+        save.MimicSprung = state.MimicSprung;
         save.Keys = PrototypeKeys.Save(floorNumber);
         save.VisitedCells = EncodeCells(state.Fog.VisitedCells);
         save.MappedCells = EncodeCells(state.Fog.MappedCells);
@@ -619,6 +641,14 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
 
         if (saved.ChestOpened && state.Chest != null) state.Chest.RestoreOpened();
         if (saved.GoldChestOpened && state.GoldChest != null) state.GoldChest.RestoreOpened();
+        if (saved.MimicSprung && state.MimicChest != null)
+        {
+            // The mimic itself (if alive) comes back with the summoned enemies; its loot drops from it.
+            state.MimicSprung = true;
+            state.MimicChest.gameObject.SetActive(false);
+            Destroy(state.MimicChest.gameObject);
+            state.MimicChest = null;
+        }
         PrototypeKeys.Restore(saved.Floor, saved.Keys);
 
         foreach (var loose in saved.LooseItems)
@@ -704,9 +734,11 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
             frontier = next;
         }
 
+        var summonRandom = new System.Random(Random.Range(1, int.MaxValue));
         foreach (var cell in cells)
         {
-            var data = Random.value < albinoRatChance ? PrototypeMobs.AlbinoRat : PrototypeMobs.Rat;
+            // Pixel Dungeon's summoning trap calls up the floor's own creatures.
+            var data = PrototypeMobs.ForFloor(state.Number, summonRandom, albinoRatChance);
             var enemy = CreateSummoned(state, PrototypeLevelGenerator.GridToWorld(cell, 0f), data.Id);
             enemy.WakeUp();
             PrototypeSummonAppear.Play(enemy.gameObject);
@@ -717,12 +749,95 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
 
     private PrototypeEnemy CreateSummoned(FloorState state, Vector3 position, string mobId)
     {
-        var data = mobId == PrototypeMobs.AlbinoRat.Id ? PrototypeMobs.AlbinoRat : PrototypeMobs.Rat;
+        var data = PrototypeMobs.ById(mobId, state.Number);
         var enemy = CreateEnemy(position, state.Layout, Random.Range(1, int.MaxValue), false, data);
         enemy.gameObject.AddComponent<PrototypeSummoned>().MobId = data.Id;
+        if (data.Id == "mimic" && state.MimicLoot != null)
+        {
+            // Pixel Dungeon's mimic drops what it was holding.
+            var loot = state.MimicLoot;
+            var lootFloor = state.Root.transform;
+            var body = enemy.transform;
+            enemy.Defeated += () => PrototypeItemPickup.CreateForItem(lootFloor, body.position, loot);
+        }
         // The floor's fog only knows the enemies it found when it was set up.
         enemy.gameObject.AddComponent<PrototypeFogVisibility>();
         return enemy;
+    }
+
+    /// <summary>
+    /// Sometimes one room on a floor holds a chest that is really a mimic. It sits on a free room
+    /// cell (not the entrance room or the locked treasure room) and holds a random item.
+    /// </summary>
+    private void PlaceMimic(FloorState state, int seed)
+    {
+        var random = new System.Random(seed + 8181);
+        if (random.NextDouble() >= mimicChance) return;
+        var layout = state.Layout;
+        var walkable = new HashSet<Vector2Int>(layout.WalkableCells);
+        var avoid = new HashSet<Vector2Int>
+        {
+            PrototypeLevelGenerator.WorldToGrid(layout.PlayerSpawn),
+            PrototypeLevelGenerator.WorldToGrid(layout.ExitSpawn)
+        };
+        foreach (var item in floorRoot.GetComponentsInChildren<PrototypeItemPickup>(true)) avoid.Add(PrototypeLevelGenerator.WorldToGrid(item.transform.position));
+        foreach (var trap in floorRoot.GetComponentsInChildren<PrototypeTrap>(true)) avoid.Add(PrototypeLevelGenerator.WorldToGrid(trap.transform.position));
+        foreach (var thing in floorRoot.GetComponentsInChildren<PrototypeInteractable>(true)) avoid.Add(PrototypeLevelGenerator.WorldToGrid(thing.transform.position));
+        foreach (var door in floorRoot.GetComponentsInChildren<PrototypeDoor>(true)) avoid.Add(PrototypeLevelGenerator.WorldToGrid(door.transform.position));
+        var entrance = RoomContaining(layout, PrototypeLevelGenerator.WorldToGrid(layout.PlayerSpawn));
+        var candidates = new List<Vector2Int>();
+        foreach (var room in layout.RoomBounds)
+        {
+            if (room.Equals(entrance) || (layout.HasTreasureRoom && room.Equals(layout.TreasureRoom))) continue;
+            for (var x = room.xMin + 1; x < room.xMax - 1; x++)
+            for (var y = room.yMin + 1; y < room.yMax - 1; y++)
+            {
+                var cell = new Vector2Int(x, y);
+                if (walkable.Contains(cell) && !avoid.Contains(cell)) candidates.Add(cell);
+            }
+        }
+        if (candidates.Count == 0) return;
+        var chosen = candidates[random.Next(candidates.Count)];
+
+        var chestObject = new GameObject("Chest_Mimic");
+        chestObject.transform.SetParent(floorRoot.transform, false);
+        chestObject.transform.position = PrototypeLevelGenerator.GridToWorld(chosen, 0f);
+        chestObject.transform.rotation = Quaternion.LookRotation(Vector3.back);
+        var placeholder = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        placeholder.name = "Chest_Visual";
+        placeholder.transform.SetParent(chestObject.transform, false);
+        placeholder.transform.localPosition = new Vector3(0f, 0.55f, 0f);
+        placeholder.transform.localScale = new Vector3(1.8f, 1.1f, 1.3f);
+        Destroy(placeholder.GetComponent<Collider>());
+        state.MimicLoot = PrototypeItemGenerator.RandomItem(random);
+        state.MimicChest = chestObject.AddComponent<PrototypeMimicChest>();
+        state.MimicChest.Initialize(placeholder.GetComponent<Renderer>(), state.MimicLoot, SpringMimic);
+    }
+
+    /// <summary>The ranger tried to open a mimic: it springs out, awake and hunting.</summary>
+    private void SpringMimic(PrototypeMimicChest chest)
+    {
+        if (!floors.TryGetValue(Floor, out var state) || chest == null) return;
+        var position = chest.transform.position;
+        state.MimicSprung = true;
+        state.MimicChest = null;
+        chest.gameObject.SetActive(false);
+        Destroy(chest.gameObject);
+
+        var mimic = CreateSummoned(state, position, "mimic");
+        if (player != null)
+        {
+            var toPlayer = player.transform.position - position;
+            toPlayer.y = 0f;
+            if (toPlayer.sqrMagnitude > 0.01f) mimic.transform.rotation = Quaternion.LookRotation(toPlayer);
+        }
+        mimic.WakeUp();
+        if (player != null) mimic.AlertTo(player);
+        mimic.GetComponentInChildren<PrototypeMimicMotion>()?.Chomp();
+        state.Enemies.Add(mimic);
+        PrototypeMimicReveal.Play(floorRoot.transform, position);
+        PrototypeGameLog.Add("The chest was a mimic!");
+        PrototypeGameUI.ShowNotice("It's a mimic!");
     }
 
     private PrototypeEnemy CreateEnemy(Vector3 position, PrototypeLevelGenerator.Layout layout, int seed, bool boss, PrototypeMobs.MobData data,
@@ -749,6 +864,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
             if (player != null) player.GetComponent<PrototypeTalents>()?.OnEnemyKilled(obj.transform.position, killFloor, Floor);
         };
         obj.AddComponent<PrototypeHitFlash>();
+        obj.AddComponent<PrototypeThreatGlow>();
         if (boss)
         {
             enemy.ConfigureBoss(data.Health);

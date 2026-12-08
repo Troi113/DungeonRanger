@@ -75,8 +75,13 @@ public sealed class PrototypeChestModel : MonoBehaviour
         SetOpen(1f);
     }
 
-    private void SetOpen(float amount)
+    /// <summary>The lid (null when the model has none).</summary>
+    public Transform Lid => lid;
+
+    /// <summary>Poses the lid: 0 shut, 1 fully open (the mimic's chomp drives this).</summary>
+    public void SetOpen(float amount)
     {
+        if (lid == null) return;
         lid.localRotation = lidRotation;
         lid.localPosition = lidPosition;
         var chest = transform.parent;

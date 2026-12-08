@@ -35,6 +35,48 @@ public static class PrototypeTrapSounds
         PrototypeSfx.Play(clip, MusicVolume);
     }
 
+    private static AudioClip mimicClip;
+
+    /// <summary>A mimic springs: the lid creaks, it snarls, and its jaws snap shut.</summary>
+    public static void PlayMimic()
+    {
+        if (mimicClip == null)
+        {
+            var s = new Synth(9300);
+            mimicClip = s.Finish("Mimic Snarl", 1.2f, t => Mimic(s, t));
+        }
+        PrototypeSfx.Play(mimicClip, MusicVolume);
+    }
+
+    private static float Mimic(Synth s, float t)
+    {
+        // Wooden creak: a rough, wavering saw squeezed through a band-pass.
+        var creak = 0f;
+        if (t < 0.4f)
+        {
+            var f = 170f + 60f * Mathf.Sin(t * 31f) + 40f * t;
+            var saw = (t * f % 1f) * 2f - 1f;
+            creak = s.Band(0, saw * (0.6f + 0.4f * s.Noise()), 900f, 2.5f) * Fade(t, 0.03f, 0.4f) * 1.4f;
+        }
+        // Snarl: a low growl rattling about 28 times a second.
+        var snarl = 0f;
+        if (t > 0.25f && t < 0.95f)
+        {
+            var local = t - 0.25f;
+            var growl = (t * 82f % 1f) * 2f - 1f + s.Noise() * 0.6f;
+            snarl = s.Band(1, growl, 420f, 0.9f) * (0.55f + 0.45f * Mathf.Sin(2f * Mathf.PI * 28f * t)) * Fade(local, 0.08f, 0.7f) * 1.6f;
+        }
+        // Jaws slamming: a wooden clack over a heavy thud.
+        var snap = 0f;
+        if (t > 0.92f)
+        {
+            var local = t - 0.92f;
+            snap = s.Band(2, s.Noise(), 1700f, 1.2f) * Mathf.Exp(-local / 0.025f) * 2.5f
+                 + Mathf.Sin(2f * Mathf.PI * 75f * local) * Mathf.Exp(-local / 0.09f) * 0.9f;
+        }
+        return creak + snarl + snap;
+    }
+
     public static AudioClip LoopClip(Loop loop)
     {
         if (!Loops.TryGetValue(loop, out var clip) || clip == null) Loops[loop] = clip = BuildLoop(loop);

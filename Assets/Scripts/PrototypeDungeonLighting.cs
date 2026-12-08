@@ -8,11 +8,12 @@ using UnityEngine;
 /// </summary>
 public sealed class PrototypeDungeonLighting : MonoBehaviour
 {
-    [SerializeField] private float directionalIntensity = 0.35f;
-    [SerializeField] private Color directionalColor = new(0.7f, 0.76f, 0.95f);
-    [SerializeField] private Color ambientSky = new(0.07f, 0.075f, 0.09f);
-    [SerializeField] private Color ambientEquator = new(0.045f, 0.05f, 0.055f);
-    [SerializeField] private Color ambientGround = new(0.02f, 0.02f, 0.02f);
+    // Cool, green-grey and dim: a damp, forgotten sewer.
+    [SerializeField] private float directionalIntensity = 0.27f;
+    [SerializeField] private Color directionalColor = new(0.55f, 0.72f, 0.78f);
+    [SerializeField] private Color ambientSky = new(0.05f, 0.065f, 0.07f);
+    [SerializeField] private Color ambientEquator = new(0.032f, 0.042f, 0.045f);
+    [SerializeField] private Color ambientGround = new(0.015f, 0.018f, 0.018f);
     [SerializeField] private Color lanternColor = new(1f, 0.84f, 0.62f);
     [SerializeField] private float lanternIntensity = 1.8f;
     [SerializeField] private float lanternRange = 18f;
@@ -50,5 +51,7 @@ public sealed class PrototypeDungeonLighting : MonoBehaviour
         lantern.intensity = lanternIntensity;
         lantern.range = lanternRange;
         lantern.shadows = LightShadows.None;
+        lantern.gameObject.AddComponent<PrototypeLanternFlicker>();
+        PrototypeDungeonMist.Create(player);
     }
 }
