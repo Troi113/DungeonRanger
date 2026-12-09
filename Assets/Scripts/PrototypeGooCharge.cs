@@ -20,7 +20,10 @@ public sealed class PrototypeGooCharge : MonoBehaviour
     private Renderer bossRenderer;
     private Color originalColor;
     private Transform telegraph;
-    private Material telegraphMaterial;
+    private Transform telegraphFill;
+    private readonly Transform[] chevrons = new Transform[5];
+    private PrototypeGooFx fx;
+    [SerializeField] private float laneWidth = 1.8f;
     private float normalSpeed;
     private float cooldownRemaining;
     private float windupRemaining;
@@ -44,14 +47,8 @@ public sealed class PrototypeGooCharge : MonoBehaviour
         var body = GetComponent<Collider>();
         bodyRadius = body != null ? Mathf.Max(body.bounds.extents.x, body.bounds.extents.z) : 1.5f;
 
-        var indicator = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        indicator.name = "Goo_Charge_Telegraph";
-        indicator.transform.SetParent(transform, true);
-        indicator.GetComponent<Collider>().enabled = false;
-        telegraphMaterial = PrototypeBootstrap.CreateMaterial("Goo Charge Telegraph", new Color(1f, 0.38f, 0.08f));
-        indicator.GetComponent<Renderer>().sharedMaterial = telegraphMaterial;
-        telegraph = indicator.transform;
-        indicator.SetActive(false);
+        fx = GetComponent<PrototypeGooFx>();
+        BuildTelegraph();
     }
 
     public bool TryStart()
@@ -66,7 +63,7 @@ public sealed class PrototypeGooCharge : MonoBehaviour
         windupRemaining = windupDuration;
         if (bossRenderer != null) bossRenderer.material.color = new Color(1f, 0.48f, 0.08f);
         telegraph.gameObject.SetActive(true);
-        UpdateTelegraph(DirectionToPlayer());
+        UpdateTelegraph(DirectionToPlayer(), 0f);
         return true;
     }
 
@@ -81,8 +78,8 @@ public sealed class PrototypeGooCharge : MonoBehaviour
         if (state == ChargeState.Windup)
         {
             var aim = DirectionToPlayer();
-            UpdateTelegraph(aim);
             windupRemaining -= Time.deltaTime;
+            UpdateTelegraph(aim, 1f - Mathf.Clamp01(windupRemaining / windupDuration));
             if (windupRemaining > 0f) return;
             lockedDirection = aim;
             distanceRemaining = distance;
@@ -91,6 +88,8 @@ public sealed class PrototypeGooCharge : MonoBehaviour
             if (bossRenderer != null) bossRenderer.material.color = originalColor;
             transform.rotation = Quaternion.LookRotation(lockedDirection);
             state = ChargeState.Charging;
+            if (fx != null) fx.SetCharging(true);
+            PrototypeGooFx.Splat(transform.position, bodyRadius * 1.2f, transform.parent);
             return;
         }
 
@@ -137,13 +136,55 @@ public sealed class PrototypeGooCharge : MonoBehaviour
         return offset.sqrMagnitude > 0.0001f ? offset.normalized : transform.forward;
     }
 
-    private void UpdateTelegraph(Vector3 direction)
+    /// <summary>
+    /// Ground marker for the charge: a dark lane, an ember fill that grows over the wind-up and
+    /// chevrons marching toward the ranger. Lives on the floor (not the scaled boss) in world units.
+    /// </summary>
+    private void BuildTelegraph()
     {
-        telegraph.position = transform.position + direction * (distance * 0.5f);
-        telegraph.position = new Vector3(telegraph.position.x, 0.15f, telegraph.position.z);
-        telegraph.rotation = Quaternion.LookRotation(direction);
-        // The parent is the scaled boss, so compensate to keep the marker's world size stable.
-        telegraph.localScale = new Vector3(0.7f / transform.lossyScale.x, 0.06f / transform.lossyScale.y, distance / transform.lossyScale.z);
+        telegraph = new GameObject("Goo_Charge_Telegraph").transform;
+        telegraph.SetParent(transform.parent, false);
+        Slab("Lane", telegraph, new Vector3(0f, 0f, distance * 0.5f), new Vector3(laneWidth, 0.02f, distance), 0f, PrototypeGooFx.TelegraphLane);
+        telegraphFill = Slab("Fill", telegraph, Vector3.zero, new Vector3(laneWidth * 0.62f, 0.03f, 0.01f), 0f, PrototypeGooFx.TelegraphFill);
+        for (var i = 0; i < chevrons.Length; i++)
+        {
+            var chevron = new GameObject("Chevron").transform;
+            chevron.SetParent(telegraph, false);
+            Slab("Arm", chevron, new Vector3(-0.22f, 0.02f, -0.22f), new Vector3(0.16f, 0.03f, 0.75f), 45f, PrototypeGooFx.TelegraphFill);
+            Slab("Arm", chevron, new Vector3(0.22f, 0.02f, -0.22f), new Vector3(0.16f, 0.03f, 0.75f), -45f, PrototypeGooFx.TelegraphFill);
+            chevrons[i] = chevron;
+        }
+        telegraph.gameObject.SetActive(false);
+    }
+
+    private static Transform Slab(string name, Transform parent, Vector3 position, Vector3 scale, float yaw, Material material)
+    {
+        var slab = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        slab.name = name;
+        Destroy(slab.GetComponent<Collider>());
+        slab.transform.SetParent(parent, false);
+        slab.transform.localPosition = position;
+        slab.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+        slab.transform.localScale = scale;
+        var renderer = slab.GetComponent<Renderer>();
+        renderer.sharedMaterial = material;
+        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        return slab.transform;
+    }
+
+    private void UpdateTelegraph(Vector3 direction, float progress)
+    {
+        telegraph.SetPositionAndRotation(new Vector3(transform.position.x, 0.08f, transform.position.z), Quaternion.LookRotation(direction));
+        var length = Mathf.Max(0.01f, distance * progress);
+        telegraphFill.localPosition = new Vector3(0f, 0.01f, length * 0.5f);
+        telegraphFill.localScale = new Vector3(laneWidth * 0.62f, 0.03f, length);
+        for (var i = 0; i < chevrons.Length; i++)
+        {
+            var along = Mathf.Repeat((float)i / chevrons.Length + Time.time * 0.8f, 1f);
+            chevrons[i].localPosition = new Vector3(0f, 0.02f, Mathf.Lerp(1.5f, distance - 0.4f, along));
+            var pulse = 0.85f + 0.35f * progress;
+            chevrons[i].localScale = new Vector3(pulse, 1f, pulse);
+        }
     }
 
     private bool PlayerTouchesSegment(Vector3 start, Vector3 end)
@@ -159,12 +200,18 @@ public sealed class PrototypeGooCharge : MonoBehaviour
 
     private void FinishCharge()
     {
+        if (fx != null) fx.SetCharging(false);
         state = ChargeState.Ready;
         cooldownRemaining = cooldown;
     }
 
+    private void OnDisable()
+    {
+        if (telegraph != null) telegraph.gameObject.SetActive(false);
+    }
+
     private void OnDestroy()
     {
-        if (telegraphMaterial != null) Destroy(telegraphMaterial);
+        if (telegraph != null) Destroy(telegraph.gameObject);
     }
 }

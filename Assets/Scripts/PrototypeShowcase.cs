@@ -152,7 +152,44 @@ public sealed class PrototypeShowcase : MonoBehaviour
         RemoveObject(goo.GetComponent<Collider>());
         goo.GetComponent<Renderer>().sharedMaterial = PrototypeBootstrap.CreateMaterial("Goo Body", data.Color);
         goo.AddComponent<PrototypeGooFace>().BuildLook();
+        GooFxSample(room, goo.transform.position, data.Scale.y);
         Label(room, "Goo", goo.transform.position + Vector3.up * (data.Scale.y * 0.5f + 2f), 0.5f, Color.white);
+    }
+
+    /// <summary>Goo's slime puddles and a caustic glob in mid-flight, as they look in the fight.</summary>
+    private static void GooFxSample(Transform room, Vector3 gooCenter, float gooHeight)
+    {
+        var floor = new Vector3(gooCenter.x, 0.04f, gooCenter.z);
+        Vector3[] spots = { new(-2.6f, 0f, -2.8f), new(0.4f, 0f, -3.6f), new(2.8f, 0f, -2.2f) };
+        for (var i = 0; i < spots.Length; i++)
+        {
+            var puddle = new GameObject("Goo_Slime (sample)");
+            puddle.transform.SetParent(room, false);
+            puddle.transform.position = floor + spots[i];
+            puddle.transform.rotation = Quaternion.Euler(0f, i * 97f, 0f);
+            puddle.transform.localScale = new Vector3(4.4f - i * 0.6f, 0.09f, 4.4f - i * 0.6f);
+            puddle.AddComponent<MeshFilter>().sharedMesh = PrototypeGooFx.PuddleMesh(i);
+            puddle.AddComponent<MeshRenderer>().sharedMaterial = PrototypeGooFx.Slime;
+            var rim = new GameObject("Rim");
+            rim.transform.SetParent(puddle.transform, false);
+            rim.transform.localPosition = new Vector3(0f, -0.35f, 0f);
+            rim.transform.localScale = new Vector3(1.07f, 0.5f, 1.07f);
+            rim.AddComponent<MeshFilter>().sharedMesh = PrototypeGooFx.PuddleMesh(i);
+            rim.AddComponent<MeshRenderer>().sharedMaterial = PrototypeGooFx.SlimeRim;
+        }
+        var glob = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        glob.name = "Caustic_Glob (sample)";
+        glob.transform.SetParent(room, false);
+        RemoveObject(glob.GetComponent<Collider>());
+        glob.transform.position = gooCenter + new Vector3(-3.5f, -gooHeight * 0.5f + 1.3f, -1.5f);
+        glob.transform.localScale = Vector3.one * 1.4f;
+        glob.GetComponent<Renderer>().sharedMaterial = PrototypeGooFx.Caustic;
+        var core = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        core.name = "Caustic_Core";
+        core.transform.SetParent(glob.transform, false);
+        RemoveObject(core.GetComponent<Collider>());
+        core.transform.localScale = Vector3.one * 0.55f;
+        core.GetComponent<Renderer>().sharedMaterial = PrototypeGooFx.CausticCore;
     }
 
     private static void Mob(Transform room, PrototypeMobs.MobData data, Vector3 floorPoint)

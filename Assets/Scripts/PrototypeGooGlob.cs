@@ -19,7 +19,6 @@ public sealed class PrototypeGooGlob : MonoBehaviour
     private PrototypeGooCharge charge;
     private PrototypePlayerMovement player;
     private Transform swelling;
-    private Material globMaterial;
     private float cooldown;
     private float windup = -1f;
 
@@ -28,12 +27,6 @@ public sealed class PrototypeGooGlob : MonoBehaviour
         enemy = GetComponent<PrototypeEnemy>();
         charge = GetComponent<PrototypeGooCharge>();
         cooldown = Random.Range(minCooldown, maxCooldown);
-        globMaterial = PrototypeBootstrap.CreateMaterial("Caustic Glob", new Color(0.55f, 0.95f, 0.2f));
-        if (globMaterial.HasProperty("_EmissionColor"))
-        {
-            globMaterial.EnableKeyword("_EMISSION");
-            globMaterial.SetColor("_EmissionColor", new Color(0.3f, 0.6f, 0.05f));
-        }
     }
 
     private PrototypePlayerStats playerStats;
@@ -54,7 +47,10 @@ public sealed class PrototypeGooGlob : MonoBehaviour
             if (swelling != null)
             {
                 swelling.position = MouthPosition();
-                swelling.localScale = Vector3.one * Mathf.Lerp(0.3f, 1.4f, grow);
+                // Swells and quivers like a bubble about to burst.
+                var size = Mathf.Lerp(0.3f, 1.4f, grow);
+                var wobble = 0.1f * grow * Mathf.Sin(windup * 34f);
+                swelling.localScale = new Vector3(size * (1f + wobble), size * (1f - wobble), size * (1f + wobble));
             }
             if (windup >= windupSeconds) Fire();
             return;
@@ -93,10 +89,26 @@ public sealed class PrototypeGooGlob : MonoBehaviour
         var glob = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         glob.name = "Caustic_Glob";
         Destroy(glob.GetComponent<Collider>());
-        glob.GetComponent<Renderer>().sharedMaterial = globMaterial;
+        glob.GetComponent<Renderer>().sharedMaterial = PrototypeGooFx.Caustic;
         glob.transform.SetParent(transform.parent, true);
         glob.transform.position = MouthPosition();
         glob.transform.localScale = Vector3.one * 0.3f;
+
+        // Glowing caustic core inside the translucent shell.
+        var core = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        core.name = "Caustic_Core";
+        Destroy(core.GetComponent<Collider>());
+        core.transform.SetParent(glob.transform, false);
+        core.transform.localScale = Vector3.one * 0.55f;
+        core.GetComponent<Renderer>().sharedMaterial = PrototypeGooFx.CausticCore;
+
+        var light = new GameObject("Caustic_Light").AddComponent<Light>();
+        light.transform.SetParent(glob.transform, false);
+        light.type = LightType.Point;
+        light.color = new Color(0.55f, 1f, 0.2f);
+        light.range = 6f;
+        light.intensity = 2.5f;
+        light.shadows = LightShadows.None;
         return glob;
     }
 

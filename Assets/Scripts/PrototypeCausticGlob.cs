@@ -15,6 +15,24 @@ public sealed class PrototypeCausticGlob : MonoBehaviour
         speed = flightSpeed;
         effectSeconds = effectDuration;
         player = FindAnyObjectByType<PrototypePlayerMovement>();
+        AddTrail();
+    }
+
+    /// <summary>Dripping streak of caustic slime behind the glob.</summary>
+    private void AddTrail()
+    {
+        var trail = gameObject.AddComponent<TrailRenderer>();
+        trail.time = 0.32f;
+        trail.minVertexDistance = 0.2f;
+        trail.widthCurve = new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(1f, 0f));
+        trail.widthMultiplier = transform.lossyScale.x * 0.9f;
+        trail.sharedMaterial = PrototypeGooFx.Particle;
+        var gradient = new Gradient();
+        gradient.SetKeys(
+            new[] { new GradientColorKey(new Color(0.85f, 1f, 0.4f), 0f), new GradientColorKey(new Color(0.25f, 0.55f, 0.08f), 1f) },
+            new[] { new GradientAlphaKey(0.85f, 0f), new GradientAlphaKey(0f, 1f) });
+        trail.colorGradient = gradient;
+        trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
     }
 
     private void Update()
@@ -30,6 +48,10 @@ public sealed class PrototypeCausticGlob : MonoBehaviour
             return;
         }
         transform.position += direction * step;
+        // Tumbling wobble in flight.
+        var wobble = 0.08f * Mathf.Sin(Time.time * 28f);
+        var size = transform.localScale.x;
+        transform.localScale = new Vector3(size, size * (1f - wobble), size);
 
         if (player != null)
         {
@@ -51,7 +73,8 @@ public sealed class PrototypeCausticGlob : MonoBehaviour
 
     private void Splat()
     {
-        PrototypeGameFeel.Sparks(transform.position, new Color(0.55f, 0.95f, 0.2f), 16);
+        PrototypeGameFeel.Sparks(transform.position, new Color(0.55f, 0.95f, 0.2f), 22);
+        PrototypeGooFx.Splat(transform.position, 1.3f, transform.parent);
         Destroy(gameObject);
     }
 }

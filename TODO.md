@@ -418,3 +418,10 @@ The goal is to make the game playable first, then improve visuals, content, bala
 - [ ] Full Pixel Dungeon item-identification complexity.
 - [ ] Extensive procedural environmental effects.
 - [ ] Final art polish before the playable loop is complete.
+
+## UI / Goo presentation follow-ups
+
+- Play-test the Goo fight on Floor 5: boss health bar, slime puddles, caustic glob trail/splat, charge telegraph and spray (only compile- and Showcase-checked).
+- The slime trail and glob still create/destroy GameObjects per puddle/bubble/splat (prototype shortcut; pool them if Goo gets heavier).
+- Rebuild WebGL / Windows / Mac submission builds so they include the new UI, font, logo and app icon.
+

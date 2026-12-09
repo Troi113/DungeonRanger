@@ -57,6 +57,9 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
     /// <summary>Like Pixel Dungeon, the way back up is sealed once the ranger enters Goo's room, until Goo dies.</summary>
     public bool IsBossSealed => bossSealed && bossGoo != null && bossGoo.IsAlive;
 
+    /// <summary>Goo while the sealed boss fight is on (drives the boss health bar), otherwise null.</summary>
+    public PrototypeEnemy ActiveBoss => IsBossSealed ? bossGoo : null;
+
     private void Update()
     {
         if (bossSealed || Floor != 5 || bossGoo == null || !bossGoo.IsAlive || player == null) return;
@@ -871,6 +874,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         if (!boss) obj.AddComponent<PrototypeMobDeath>();
         if (boss)
         {
+            obj.AddComponent<PrototypeGooFx>(); // before ConfigureBoss: the charge looks it up
             enemy.ConfigureBoss(data.Health);
             obj.AddComponent<PrototypeGooFace>();
             obj.AddComponent<PrototypeSlimeTrail>();

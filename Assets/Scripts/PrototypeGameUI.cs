@@ -4,7 +4,10 @@ using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Prototype HUD, inventory, and pause menu. Uses immediate-mode GUI drawn with
-/// the medieval pixel-art pack through PrototypeUITheme.
+/// the "Ranger's Iron" pack through PrototypeUITheme. HUD layout (action-RPG style): a health
+/// orb and an action console at the bottom (level banner, J/K/L/Shift abilities with cooldowns,
+/// I/O/Esc shortcuts, experience bar), the minimap with a floor/score/time/keys strip in the top
+/// right, and status tags in the top left.
 /// </summary>
 [DefaultExecutionOrder(-100)]
 public sealed class PrototypeGameUI : MonoBehaviour
@@ -23,6 +26,10 @@ public sealed class PrototypeGameUI : MonoBehaviour
     private PrototypePlayerInteraction interaction;
     private PrototypeScrolls scrolls;
     private PrototypeDungeonRun run;
+    private PrototypeCombat combat;
+    private PrototypeWandUser wandUser;
+    private PrototypePlayerMovement movement;
+    private PrototypeTalents talentsComponent;
     private int inventoryCursor;
     private int actionCursor;
     private bool itemActionsOpen;
@@ -64,6 +71,10 @@ public sealed class PrototypeGameUI : MonoBehaviour
         scrolls = player.GetComponent<PrototypeScrolls>();
         targetingScroll = -1;
         run = GetComponent<PrototypeDungeonRun>();
+        combat = player.GetComponent<PrototypeCombat>();
+        wandUser = player.GetComponent<PrototypeWandUser>();
+        movement = player.GetComponent<PrototypePlayerMovement>();
+        talentsComponent = player.GetComponent<PrototypeTalents>();
     }
 
     // Hidden log: shown/hidden by pressing E five times in a row.
@@ -93,7 +104,8 @@ public sealed class PrototypeGameUI : MonoBehaviour
         var entries = PrototypeGameLog.Entries;
         const float lineHeight = 18f;
         var count = Mathf.Min(CombatLogLines, entries.Count);
-        var rect = new Rect(PrototypeUITheme.Width - 436f, PrototypeUITheme.Height - 72f - lineHeight * CombatLogLines, 420f, lineHeight * CombatLogLines + 52f);
+        // Bottom right, clear of the action console.
+        var rect = new Rect(PrototypeUITheme.Width - 376f, PrototypeUITheme.Height - 160f - lineHeight * CombatLogLines, 360f, lineHeight * CombatLogLines + 52f);
         PrototypeUITheme.DrawPanel(rect);
         PrototypeUITheme.Label(new Rect(rect.x + 16f, rect.y + 8f, rect.width - 32f, 22f), "Log", 14, PrototypeUITheme.Gold, TextAnchor.MiddleLeft, true);
         if (count == 0)
@@ -277,70 +289,182 @@ public sealed class PrototypeGameUI : MonoBehaviour
         }
     }
 
+    [Header("Boss Bar")]
+    [SerializeField] private float bossBarMaxWidth = 980f;
+    [SerializeField] private float bossBarHeight = 34f;
+    [SerializeField] private float bossBarIntroSeconds = 0.8f;
+    [SerializeField] private float bossTrailDelay = 0.45f;
+    [SerializeField] private float bossTrailSpeed = 0.6f;
+
+    private PrototypeEnemy shownBoss;
+    private float bossShownAt;
+    private float bossTrail = 1f;
+    private float bossLastHealth;
+    private float bossLastHitAt;
+
+    /// <summary>Huge top-center health bar while the sealed Goo fight is on, with a lagging damage trail.</summary>
+    private void DrawBossBar()
+    {
+        var boss = run != null ? run.ActiveBoss : null;
+        if (boss == null || boss.MaxHealth <= 0) { shownBoss = null; return; }
+        var now = Time.unscaledTime;
+        var fraction = Mathf.Clamp01((float)boss.CurrentHealth / boss.MaxHealth);
+        if (boss != shownBoss)
+        {
+            shownBoss = boss;
+            bossShownAt = now;
+            bossTrail = fraction;
+            bossLastHealth = boss.CurrentHealth;
+        }
+        if (boss.CurrentHealth < bossLastHealth) bossLastHitAt = now;
+        bossLastHealth = boss.CurrentHealth;
+        if (Event.current.type == EventType.Repaint)
+        {
+            if (bossTrail < fraction) bossTrail = fraction;
+            else if (now - bossLastHitAt > bossTrailDelay) bossTrail = Mathf.MoveTowards(bossTrail, fraction, bossTrailSpeed * Time.unscaledDeltaTime);
+        }
+
+        var intro = Mathf.Clamp01((now - bossShownAt) / bossBarIntroSeconds);
+        var ease = 1f - Mathf.Pow(1f - intro, 3f);
+        var w = PrototypeUITheme.Width;
+        var width = Mathf.Min(bossBarMaxWidth, w - 560f) * Mathf.Lerp(0.3f, 1f, ease);
+        var plate = new Rect((w - width) * 0.5f, 14f, width, bossBarHeight + 52f);
+        PrototypeUITheme.GlobalAlpha = ease;
+
+        var hitFlash = Mathf.Clamp01(1f - (now - bossLastHitAt) / 0.25f);
+        var pulse = 0.25f + 0.1f * Mathf.Sin(now * 3f) + hitFlash * 0.4f;
+        PrototypeUITheme.DrawGlow(PrototypeUITheme.Expand(plate, 40f), new Color(0.9f, 0.15f, 0.08f, pulse));
+        PrototypeUITheme.DrawPlate(plate, 0.95f);
+
+        var title = new Rect(plate.center.x - 130f, plate.y - 6f, 260f, 38f);
+        PrototypeUITheme.DrawBanner(title, boss.DisplayName.ToUpperInvariant(), 20);
+        var skull = PrototypeUITheme.Glyph("skull");
+        if (skull != null)
+        {
+            var oldColor = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, ease);
+            GUI.DrawTexture(new Rect(title.x - 30f, title.y + 7f, 24f, 24f), skull, ScaleMode.ScaleToFit, true);
+            GUI.DrawTexture(new Rect(title.xMax + 6f, title.y + 7f, 24f, 24f), skull, ScaleMode.ScaleToFit, true);
+            GUI.color = oldColor;
+        }
+
+        var bar = new Rect(plate.x + 18f, plate.y + 38f, plate.width - 36f, bossBarHeight);
+        var shake = hitFlash * 3f * Mathf.Sin(now * 90f);
+        bar.x += shake;
+        PrototypeUITheme.DrawBar(bar, bossTrail, new Color(1f, 0.85f, 0.55f));
+        PrototypeUITheme.DrawBarFill(bar, fraction, Color.Lerp(new Color(0.85f, 0.12f, 0.1f), Color.white, hitFlash * 0.5f));
+        var inset = Mathf.Min(3f, bar.height * 0.25f);
+        var inner = new Rect(bar.x + inset, bar.y + inset, bar.width - inset * 2f, bar.height - inset * 2f);
+        for (var i = 1; i < 4; i++)
+            PrototypeUITheme.Fill(new Rect(inner.x + inner.width * i / 4f - 1f, inner.y, 2f, inner.height), new Color(0f, 0f, 0f, 0.45f));
+        PrototypeUITheme.Label(bar, $"{boss.CurrentHealth} / {boss.MaxHealth}", 16, PrototypeUITheme.Parchment, TextAnchor.MiddleCenter, true);
+        PrototypeUITheme.GlobalAlpha = 1f;
+    }
+
+    private const float ConsoleWidth = 440f;
+    private const float ConsoleHeight = 88f;
+    private const float OrbSize = 144f;
+    private const float AbilitySize = 46f;
+
+    /// <summary>Top of the bottom action console (prompts sit above it).</summary>
+    private static float ConsoleTop => PrototypeUITheme.Height - ConsoleHeight - 14f;
+
     private void DrawHud()
     {
-        var left = new Rect(16f, 16f, 290f, 100f);
-        PrototypeUITheme.DrawPanel(left);
+        var w = PrototypeUITheme.Width;
+        var h = PrototypeUITheme.Height;
+
+        // Bottom: the action console, shifted right to make room for the orb on its left.
+        var console = new Rect(w * 0.5f - ConsoleWidth * 0.5f + OrbSize * 0.36f, ConsoleTop, ConsoleWidth, ConsoleHeight);
+        PrototypeUITheme.DrawPanel(console, 0.97f);
+
         var healthFraction = stats.MaxHealth > 0 ? (float)stats.CurrentHealth / stats.MaxHealth : 0f;
-        PrototypeUITheme.DrawIcon(new Rect(left.x + 18f, left.y + 16f, 32f, 32f),
-            healthFraction <= 0.3f ? PrototypeUITheme.BrokenHeart : PrototypeUITheme.Heart);
-        var bar = new Rect(left.x + 58f, left.y + 20f, left.width - 76f, 24f);
-        PrototypeUITheme.DrawBar(bar, healthFraction, new Color(0.78f, 0.12f, 0.1f));
-        PrototypeUITheme.Label(bar, $"{stats.CurrentHealth} / {stats.MaxHealth}", 14, PrototypeUITheme.Parchment, TextAnchor.MiddleCenter, true);
+        var lowPulse = healthFraction <= 0.3f ? 0.3f + 0.2f * Mathf.Sin(Time.unscaledTime * 6f) : 0f;
+        var orb = new Rect(console.x - OrbSize * 0.74f, h - OrbSize - 6f, OrbSize, OrbSize);
+        PrototypeUITheme.DrawOrb(orb, healthFraction, $"{stats.CurrentHealth} / {stats.MaxHealth}", lowPulse);
 
-        // Hunger is shown only as a debuff tag (Hungry / Famished) under the panel.
-        PrototypeUITheme.DrawIcon(new Rect(left.x + 18f, left.y + 54f, 32f, 32f), PrototypeUITheme.Star);
-        PrototypeUITheme.Label(new Rect(left.x + 58f, left.y + 54f, left.width - 76f, 32f), $"Level {stats.Level}", 16, PrototypeUITheme.Gold, TextAnchor.MiddleLeft, true);
-        PrototypeUITheme.Label(new Rect(left.x + 58f, left.y + 54f, left.width - 76f, 32f), $"STR {stats.EffectiveStrength}", 16, PrototypeUITheme.Gold, TextAnchor.MiddleRight, true);
-        // Thin experience bar under the panel.
-        PrototypeUITheme.DrawBar(new Rect(left.x + 12f, left.yMax - 10f, left.width - 24f, 8f),
-            stats.ExperienceToLevel > 0 ? (float)stats.Experience / stats.ExperienceToLevel : 0f, new Color(0.35f, 0.75f, 1f));
+        PrototypeUITheme.DrawBanner(new Rect(console.center.x - 120f, console.y - 22f, 240f, 34f), $"Level {stats.Level}   ·   STR {stats.EffectiveStrength}", 15);
 
-        DrawBuffIndicator(left.yMax + 6f);
+        // Abilities (J K L Shift), then shortcuts (I O Esc).
+        var x = console.x + 24f;
+        var y = console.y + 16f;
+        const float gap = 6f;
+        var weapon = inventory != null ? inventory.GetSlot(0) : null;
+        var wand = inventory != null ? inventory.GetSlot(2) : null;
+        DrawAbility(new Rect(x, y, AbilitySize, AbilitySize), PrototypeUITheme.Glyph("bow"), "J",
+            combat != null ? combat.BowCooldownFraction : 0f, true);
+        x += AbilitySize + gap;
+        DrawAbility(new Rect(x, y, AbilitySize, AbilitySize), weapon != null ? PrototypeUITheme.ItemIcon(weapon.ItemId) : PrototypeUITheme.Glyph("sword"), "K", 0f, true);
+        x += AbilitySize + gap;
+        DrawAbility(new Rect(x, y, AbilitySize, AbilitySize), wand != null ? PrototypeUITheme.ItemIcon(wand.ItemId) : PrototypeUITheme.ItemIcon(PrototypeWands.Firebolt), "L",
+            wandUser != null ? wandUser.CooldownFraction : 0f, wand != null);
+        x += AbilitySize + gap;
+        DrawAbility(new Rect(x, y, AbilitySize, AbilitySize), PrototypeUITheme.Glyph("dash"), "Shift",
+            movement != null ? movement.TumbleCooldownFraction : 0f, true);
+        x += AbilitySize + gap + 16f;
+        PrototypeUITheme.Fill(new Rect(x - 12f, y + 4f, 2f, AbilitySize - 8f), new Color(0.8f, 0.62f, 0.28f, 0.5f));
+        DrawAbility(new Rect(x, y, AbilitySize, AbilitySize), PrototypeUITheme.Glyph("bag"), "I", 0f, true);
+        x += AbilitySize + gap;
+        var points = talentsComponent != null ? talentsComponent.PointsAvailable : 0;
+        DrawAbility(new Rect(x, y, AbilitySize, AbilitySize), PrototypeUITheme.Glyph("star"), "O", 0f, true, points > 0 ? $"+{points}" : null);
+        x += AbilitySize + gap;
+        DrawAbility(new Rect(x, y, AbilitySize, AbilitySize), PrototypeUITheme.Glyph("menu"), "Esc", 0f, true);
 
-        // Minimap in the top right corner.
-        var mapPanel = new Rect(PrototypeUITheme.Width - 246f, 16f, 230f, 230f);
-        PrototypeUITheme.DrawPanel(mapPanel, 0.35f);
-        minimap.Draw(new Rect(mapPanel.x + 14f, mapPanel.y + 14f, mapPanel.width - 28f, mapPanel.height - 28f), run, stats.transform.position);
+        var xpFraction = stats.ExperienceToLevel > 0 ? (float)stats.Experience / stats.ExperienceToLevel : 0f;
+        PrototypeUITheme.DrawBar(new Rect(console.x + 20f, console.yMax - 22f, console.width - 40f, 12f), xpFraction, PrototypeUITheme.Arcane);
 
-        // Floor, score, time and key hints in the bottom left corner.
-        var right = new Rect(16f, PrototypeUITheme.Height - 146f, 230f, 130f);
-        DrawKeyTally(new Rect(right.x, right.y - 58f, right.width, 50f));
-        PrototypeUITheme.DrawPanel(right);
+        DrawBuffIndicator(16f);
+        DrawBossBar();
+
+        // Top right: minimap, then the run strip (floor, score, time) and this floor's keys.
+        var mapPanel = new Rect(w - 246f, 16f, 230f, 230f);
+        PrototypeUITheme.DrawPanel(mapPanel, 0.55f);
+        minimap.Draw(new Rect(mapPanel.x + 16f, mapPanel.y + 16f, mapPanel.width - 32f, mapPanel.height - 32f), run, stats.transform.position);
+        var strip = new Rect(mapPanel.x, mapPanel.yMax + 4f, mapPanel.width, 76f);
+        PrototypeUITheme.DrawPlate(strip, 0.95f);
         if (run != null)
         {
             var bossFloor = run.Floor == 5;
-            PrototypeUITheme.DrawIcon(new Rect(right.x + 18f, right.y + 14f, 32f, 32f), bossFloor ? PrototypeUITheme.Skull : PrototypeUITheme.Castle);
-            PrototypeUITheme.Label(new Rect(right.x + 58f, right.y + 14f, right.width - 74f, 32f),
-                bossFloor ? "Floor 5: Goo" : $"Floor {run.Floor} / 5", 16, bossFloor ? PrototypeUITheme.Danger : PrototypeUITheme.Gold, TextAnchor.MiddleLeft, true);
+            PrototypeUITheme.Label(new Rect(strip.x + 14f, strip.y + 8f, 110f, 26f),
+                bossFloor ? "Floor 5: Goo" : $"Floor {run.Floor} / 5", 14, bossFloor ? PrototypeUITheme.Danger : PrototypeUITheme.Gold, TextAnchor.MiddleLeft, true);
+            PrototypeUITheme.Label(new Rect(strip.x + 14f, strip.y + 8f, strip.width - 28f, 26f), PrototypeLeaderboard.FormatTime(run.ElapsedSeconds), 14, PrototypeUITheme.Parchment, TextAnchor.MiddleRight, true);
+            PrototypeUITheme.Label(new Rect(strip.x + 14f, strip.y + 8f, strip.width - 28f, 26f), run.Score.ToString(), 14, PrototypeUITheme.Gold, TextAnchor.MiddleCenter, true);
         }
-        if (run != null)
+        PrototypeUITheme.DrawDivider(new Rect(strip.x + 14f, strip.y + 33f, strip.width - 28f, 10f), 0.7f);
+        DrawKeyTally(new Rect(strip.x + 8f, strip.y + 40f, strip.width - 16f, 30f));
+    }
+
+    /// <summary>One action-bar slot: icon, key cap, a dark cooldown curtain and an optional badge.</summary>
+    private static void DrawAbility(Rect rect, Texture2D icon, string key, float cooldown, bool available, string badge = null)
+    {
+        PrototypeUITheme.DrawSlot(rect, false, false);
+        var iconRect = new Rect(rect.x + 8f, rect.y + 7f, rect.width - 16f, rect.height - 16f);
+        PrototypeUITheme.DrawIcon(iconRect, icon, available ? 1f : 0.3f);
+        if (cooldown > 0f)
         {
-            PrototypeUITheme.DrawIcon(new Rect(right.x + 20f, right.y + 50f, 24f, 24f), PrototypeUITheme.Star);
-            PrototypeUITheme.Label(new Rect(right.x + 48f, right.y + 48f, 90f, 28f), run.Score.ToString(), 15, PrototypeUITheme.Gold, TextAnchor.MiddleLeft, true);
-            PrototypeUITheme.Label(new Rect(right.x + 130f, right.y + 48f, 80f, 28f), PrototypeLeaderboard.FormatTime(run.ElapsedSeconds), 15, PrototypeUITheme.Parchment, TextAnchor.MiddleRight, true);
+            var inner = new Rect(rect.x + 4f, rect.y + 4f, rect.width - 8f, rect.height - 8f);
+            PrototypeUITheme.Fill(new Rect(inner.x, inner.y, inner.width, inner.height * cooldown), new Color(0.02f, 0.02f, 0.04f, 0.7f));
         }
-        PrototypeUITheme.DrawIcon(new Rect(right.x + 20f, right.y + 88f, 24f, 24f), PrototypeUITheme.Bag);
-        PrototypeUITheme.Label(new Rect(right.x + 48f, right.y + 86f, 70f, 28f), "I  Bag", 13, PrototypeUITheme.Muted);
-        PrototypeUITheme.DrawIcon(new Rect(right.x + 120f, right.y + 88f, 24f, 24f), PrototypeUITheme.Pause);
-        PrototypeUITheme.Label(new Rect(right.x + 148f, right.y + 86f, 70f, 28f), "Esc  Pause", 13, PrototypeUITheme.Muted);
+        var capWidth = key.Length > 1 ? 32f : 18f;
+        PrototypeUITheme.DrawKeyCap(new Rect(rect.xMax - capWidth + 4f, rect.yMax - 12f, capWidth, 18f), key);
+        if (badge == null) return;
+        var badgeRect = new Rect(rect.xMax - 20f, rect.y - 8f, 28f, 20f);
+        PrototypeUITheme.DrawGlow(PrototypeUITheme.Expand(badgeRect, 8f), new Color(1f, 0.75f, 0.3f, 0.5f + 0.25f * Mathf.Sin(Time.unscaledTime * 4f)));
+        PrototypeUITheme.DrawPlate(badgeRect);
+        PrototypeUITheme.Label(badgeRect, badge, 11, PrototypeUITheme.Gold, TextAnchor.MiddleCenter, true);
     }
 
     /// <summary>This floor's keys (keys only work on the floor they were found on): grey, silver, gold, each with its count.</summary>
-    private static void DrawKeyTally(Rect panel)
+    private static void DrawKeyTally(Rect area)
     {
-        PrototypeUITheme.DrawPanel(panel);
-        var slot = (panel.width - 24f) / 3f;
+        var slot = area.width / 3f;
         for (var i = 0; i < 3; i++)
         {
             var type = (PrototypeKeyType)i;
             var count = PrototypeKeys.Count(type);
-            var x = panel.x + 12f + i * slot;
-            var tint = GUI.color;
-            if (count == 0) GUI.color = new Color(1f, 1f, 1f, 0.35f);
-            PrototypeUITheme.DrawIcon(new Rect(x + 6f, panel.y + 9f, 32f, 32f), PrototypeUITheme.ItemIcon(PrototypeKeys.IdOf(type)));
-            GUI.color = tint;
-            PrototypeUITheme.Label(new Rect(x + 42f, panel.y + 9f, slot - 44f, 32f), $"x{count}", 15,
+            var x = area.x + i * slot;
+            PrototypeUITheme.DrawIcon(new Rect(x + 14f, area.y + 2f, 26f, 26f), PrototypeUITheme.ItemIcon(PrototypeKeys.IdOf(type)), count > 0 ? 1f : 0.3f);
+            PrototypeUITheme.Label(new Rect(x + 42f, area.y, slot - 44f, area.height), $"x{count}", 14,
                 count > 0 ? PrototypeUITheme.Gold : PrototypeUITheme.Muted, TextAnchor.MiddleLeft, true);
         }
     }
@@ -361,17 +485,17 @@ public sealed class PrototypeGameUI : MonoBehaviour
         var count = activeBuffs.Count + (hungerState != PrototypeHungerState.Satiated ? 1 : 0);
         if (count == 0) return y;
 
-        const float tagWidth = 138f;
-        const float tagHeight = 30f;
+        const float tagWidth = 150f;
+        const float tagHeight = 34f;
         var x = 16f;
         var rowY = y;
         void Tag(Texture2D icon, string text, Color color)
         {
             if (x + tagWidth > 16f + tagWidth * 2f + 4f) { x = 16f; rowY += tagHeight + 4f; }
             var rect = new Rect(x, rowY, tagWidth, tagHeight);
-            PrototypeUITheme.Fill(rect, new Color(0.08f, 0.05f, 0.04f, 0.8f));
-            PrototypeUITheme.DrawIcon(new Rect(rect.x + 4f, rect.y + 3f, 24f, 24f), icon);
-            PrototypeUITheme.Label(new Rect(rect.x + 32f, rect.y, rect.width - 36f, rect.height), text, 13, color, TextAnchor.MiddleLeft, true);
+            PrototypeUITheme.DrawPlate(rect, 0.92f);
+            PrototypeUITheme.DrawIcon(new Rect(rect.x + 8f, rect.y + 6f, 22f, 22f), icon);
+            PrototypeUITheme.Label(new Rect(rect.x + 36f, rect.y, rect.width - 42f, rect.height), text, 13, color, TextAnchor.MiddleLeft, true);
             x += tagWidth + 4f;
         }
 
@@ -406,19 +530,35 @@ public sealed class PrototypeGameUI : MonoBehaviour
 
     private static Texture2D BuffIcon(PrototypeStatusEffectType type) => PrototypeBuffIcons.Get(PrototypeBuffIcons.Of(type));
 
+    /// <summary>
+    /// Interaction prompt above the action console. "Key: action" prompts (e.g. "Space: Open the
+    /// chest") draw the key as a key cap.
+    /// </summary>
     private static void DrawPrompt(string prompt)
     {
-        var rect = new Rect(PrototypeUITheme.Width * 0.5f - 200f, PrototypeUITheme.Height - 86f, 400f, 54f);
-        PrototypeUITheme.DrawPanel(rect);
+        if (string.IsNullOrEmpty(prompt)) return;
+        var rect = new Rect(PrototypeUITheme.Width * 0.5f - 230f, ConsoleTop - 82f, 460f, 46f);
+        PrototypeUITheme.DrawGlow(PrototypeUITheme.Expand(rect, 16f), new Color(0f, 0f, 0f, 0.5f));
+        PrototypeUITheme.DrawPlate(rect, 0.96f);
+        var colon = prompt.IndexOf(": ", System.StringComparison.Ordinal);
+        if (colon > 0 && colon <= 12)
+        {
+            var key = prompt.Substring(0, colon);
+            var capWidth = Mathf.Max(30f, key.Length * 9f + 14f);
+            var text = prompt.Substring(colon + 2);
+            PrototypeUITheme.DrawKeyCap(new Rect(rect.x + 16f, rect.y + 11f, capWidth, 24f), key);
+            PrototypeUITheme.Label(new Rect(rect.x + 26f + capWidth, rect.y, rect.width - 42f - capWidth, rect.height), text, 16, PrototypeUITheme.Parchment, TextAnchor.MiddleLeft, true);
+            return;
+        }
         PrototypeUITheme.Label(rect, prompt, 16, PrototypeUITheme.Parchment, TextAnchor.MiddleCenter, true);
     }
 
     private static void DrawSearchProgress(float progress)
     {
-        var rect = new Rect(PrototypeUITheme.Width * 0.5f - 200f, PrototypeUITheme.Height - 96f, 400f, 64f);
-        PrototypeUITheme.DrawPanel(rect);
-        PrototypeUITheme.Label(new Rect(rect.x, rect.y + 8f, rect.width, 24f), "Searching...", 15, PrototypeUITheme.Parchment, TextAnchor.MiddleCenter, true);
-        PrototypeUITheme.DrawBar(new Rect(rect.x + 40f, rect.y + 36f, rect.width - 80f, 14f), progress, PrototypeUITheme.Gold);
+        var rect = new Rect(PrototypeUITheme.Width * 0.5f - 200f, ConsoleTop - 92f, 400f, 60f);
+        PrototypeUITheme.DrawPlate(rect, 0.96f);
+        PrototypeUITheme.Label(new Rect(rect.x, rect.y + 6f, rect.width, 24f), "Searching...", 15, PrototypeUITheme.Parchment, TextAnchor.MiddleCenter, true);
+        PrototypeUITheme.DrawBar(new Rect(rect.x + 30f, rect.y + 32f, rect.width - 60f, 14f), progress, PrototypeUITheme.Gold);
     }
 
     private void DrawDeathScreen()

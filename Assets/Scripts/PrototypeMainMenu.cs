@@ -32,19 +32,39 @@ public sealed class PrototypeMainMenu : MonoBehaviour
     private readonly PrototypeSaveData[] savedGames = new PrototypeSaveData[PrototypeSaveSystem.SlotCount];
     private int deleteSlot = -1;
 
+    /// <summary>When the current panel opened (it slides and fades in from then).</summary>
+    private static float viewOpenedAt = -10f;
+    private const float PanelIntroSeconds = 0.45f;
+
+    private static float Now => Time.realtimeSinceStartup;
+
     /// <summary>Switches panel; opening any panel other than the title screen plays the menu clap.</summary>
     private void Open(MenuView next)
     {
         if (Application.isPlaying && next != view && next != MenuView.Main) PrototypeSfx.MenuOpen();
+        if (next != view) viewOpenedAt = Now;
         view = next;
+    }
+
+    private void Start() => viewOpenedAt = Now;
+
+    /// <summary>0..1 ease-out progress of the panel intro, `delay` seconds after the panel opened.</summary>
+    private static float Intro(float delay = 0f)
+    {
+        if (!Application.isPlaying) return 1f;
+        var t = Mathf.Clamp01((Now - viewOpenedAt - delay) / PanelIntroSeconds);
+        return 1f - (1f - t) * (1f - t) * (1f - t);
     }
 
     private void OnGUI()
     {
         PrototypeUITheme.BeginScaledGui();
         var fullScreen = new Rect(0f, 0f, PrototypeUITheme.Width, PrototypeUITheme.Height);
-        PrototypeUITheme.DrawWallpaper(fullScreen, PrototypeUITheme.MainMenuWallpaper, new Color(0.05f, 0.04f, 0.05f));
-        if (view != MenuView.Main) PrototypeUITheme.Fill(fullScreen, new Color(0.02f, 0.02f, 0.03f, 0.35f));
+        PrototypeMenuBackdrop.Draw(fullScreen, PrototypeUITheme.MainMenuWallpaper, Now);
+        if (view != MenuView.Main) PrototypeUITheme.Fill(fullScreen, new Color(0.02f, 0.02f, 0.03f, 0.45f * Intro()));
+        PrototypeUITheme.Label(new Rect(16f, PrototypeUITheme.Height - 30f, 300f, 22f), "v" + Application.version, 12, PrototypeUITheme.Muted);
+        // Sub-panels fade in; the title panel animates its own parts.
+        if (view != MenuView.Main) PrototypeUITheme.GlobalAlpha = Intro();
         switch (view)
         {
             case MenuView.Main: DrawMain(); break;
@@ -54,42 +74,86 @@ public sealed class PrototypeMainMenu : MonoBehaviour
             case MenuView.Settings: DrawSettings(); break;
             case MenuView.HowToPlay: PrototypeHowToPlay.Draw(() => Open(MenuView.Main)); break;
         }
+        PrototypeUITheme.GlobalAlpha = 1f;
     }
 
     private static Rect Panel(float width, float height, string title, Texture2D icon = null)
     {
-        var rect = new Rect((PrototypeUITheme.Width - width) * 0.5f, (PrototypeUITheme.Height - height) * 0.5f, width, height);
+        // Rises into place as it fades in.
+        var rise = (1f - Intro()) * 24f;
+        var rect = new Rect((PrototypeUITheme.Width - width) * 0.5f, (PrototypeUITheme.Height - height) * 0.5f + rise, width, height);
+        PrototypeUITheme.DrawGlow(PrototypeUITheme.Expand(rect, 60f), new Color(0f, 0f, 0f, 0.55f));
         PrototypeUITheme.DrawPanel(rect);
-        if (icon != null) PrototypeUITheme.DrawIcon(new Rect(rect.x + 26f, rect.y + 24f, 36f, 36f), icon);
-        PrototypeUITheme.Label(new Rect(rect.x, rect.y + 22f, rect.width, 40f), title, 24, PrototypeUITheme.Gold, TextAnchor.MiddleCenter, true);
+        var banner = new Rect(rect.center.x - Mathf.Min(170f, width * 0.5f - 20f), rect.y - 14f, Mathf.Min(340f, width - 40f), 48f);
+        PrototypeUITheme.DrawBanner(banner, title, 22);
+        // `icon` is kept for callers; the banner carries the title now.
         return rect;
     }
 
     private void DrawMain()
     {
-        const float width = 440f;
-        const float height = 580f;
-        // Right side of the screen; centered when the screen is too narrow to leave room for the art.
-        var x = Mathf.Max(PrototypeUITheme.Width - width - mainPanelRightMargin, (PrototypeUITheme.Width - width) * 0.5f);
+        const float width = 420f;
+        const float height = 560f;
+        // Right side of the screen (so the art shows); centered when the screen is too narrow.
+        var restX = Mathf.Max(PrototypeUITheme.Width - width - mainPanelRightMargin, (PrototypeUITheme.Width - width) * 0.5f);
+        var intro = Intro();
+        var x = restX + (1f - intro) * 140f;
         var y = (PrototypeUITheme.Height - height) * 0.5f;
-        PrototypeUITheme.DrawPanel(new Rect(x, y, width, height));
+        var panel = new Rect(x, y, width, height);
 
-        PrototypeUITheme.DrawIcon(new Rect(x + 28f, y + 30f, 48f, 48f), PrototypeUITheme.Bow);
-        PrototypeUITheme.DrawIcon(new Rect(x + width - 76f, y + 30f, 48f, 48f), PrototypeUITheme.Sword);
-        PrototypeUITheme.Label(new Rect(x, y + 26f, width, 52f), "DungeonRanger", 34, PrototypeUITheme.Gold, TextAnchor.MiddleCenter, true);
-        PrototypeUITheme.Label(new Rect(x, y + 80f, width, 26f), "Descend. Survive. Claim the Amulet.", 14, PrototypeUITheme.Muted, TextAnchor.MiddleCenter);
+        PrototypeUITheme.GlobalAlpha = intro;
+        PrototypeUITheme.DrawGlow(PrototypeUITheme.Expand(panel, 70f), new Color(0f, 0f, 0f, 0.6f));
+        PrototypeUITheme.DrawPanel(panel);
 
-        // Main-menu art is 64x32; drawn at whole-number scales to stay crisp.
-        if (PrototypeUITheme.ImageButton(new Rect(x + width * 0.5f - 128f, y + 116f, 256f, 128f), PrototypeUITheme.MenuButton(16)))
+        // Title with a slow gold gleam sweeping behind it.
+        var titleRect = new Rect(x, y + 26f, width, 56f);
+        var sweep = Mathf.Repeat(Now * 0.25f, 1.6f) - 0.3f;
+        PrototypeUITheme.DrawGlow(new Rect(x + width * sweep - 80f, titleRect.y - 10f, 160f, 76f), new Color(1f, 0.8f, 0.4f, 0.22f));
+        PrototypeUITheme.DrawGlow(new Rect(x + 40f, titleRect.y - 20f, width - 80f, 96f), new Color(1f, 0.6f, 0.25f, 0.12f + 0.04f * Mathf.Sin(Now * 1.7f)));
+        var wordmark = PrototypeUITheme.Logo("wordmark");
+        if (wordmark != null)
+        {
+            // Forged wordmark, overhanging the panel a little, breathing slightly.
+            var logoWidth = (width + 50f) * (1f + 0.012f * Mathf.Sin(Now * 1.3f));
+            var logoHeight = logoWidth * wordmark.height / wordmark.width;
+            var oldColor = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, intro);
+            GUI.DrawTexture(new Rect(titleRect.center.x - logoWidth * 0.5f, titleRect.center.y - logoHeight * 0.5f - 4f, logoWidth, logoHeight), wordmark, ScaleMode.StretchToFill, true);
+            GUI.color = oldColor;
+        }
+        else PrototypeUITheme.Label(titleRect, "DungeonRanger", 40, PrototypeUITheme.Gold, TextAnchor.MiddleCenter, true);
+        PrototypeUITheme.DrawDivider(new Rect(x + 50f, y + 102f, width - 100f, 12f));
+        PrototypeUITheme.Label(new Rect(x, y + 114f, width, 24f), "Descend. Survive. Claim the Amulet.", 14, PrototypeUITheme.Muted, TextAnchor.MiddleCenter);
+        PrototypeUITheme.GlobalAlpha = 1f;
+
+        // Buttons slide in one after another.
+        var buttonX = x + 60f;
+        var buttonWidth = width - 120f;
+        if (MenuButton(0, new Rect(buttonX - 10f, y + 156f, buttonWidth + 20f, 64f), "Start", true))
         {
             LoadSlots();
             Open(MenuView.GamesInProgress);
         }
-        if (PrototypeUITheme.Button(new Rect(x + 70f, y + 256f, width - 140f, 48f), "How to Play")) Open(MenuView.HowToPlay);
-        if (PrototypeUITheme.Button(new Rect(x + 70f, y + 314f, width - 140f, 48f), "Leaderboards")) Open(MenuView.Leaderboards);
-        if (PrototypeUITheme.Button(new Rect(x + 70f, y + 372f, width - 140f, 48f), "Settings")) Open(MenuView.Settings);
-        if (PrototypeUITheme.ImageButton(new Rect(x + width * 0.5f - 96f, y + 436f, 192f, 96f), PrototypeUITheme.MenuButton(13)))
+        if (MenuButton(1, new Rect(buttonX, y + 244f, buttonWidth, 50f), "How to Play")) Open(MenuView.HowToPlay);
+        if (MenuButton(2, new Rect(buttonX, y + 304f, buttonWidth, 50f), "Leaderboards")) Open(MenuView.Leaderboards);
+        if (MenuButton(3, new Rect(buttonX, y + 364f, buttonWidth, 50f), "Settings")) Open(MenuView.Settings);
+        PrototypeUITheme.GlobalAlpha = intro;
+        PrototypeUITheme.DrawDivider(new Rect(x + 90f, y + 432f, width - 180f, 10f), 0.6f);
+        PrototypeUITheme.GlobalAlpha = 1f;
+        if (MenuButton(4, new Rect(buttonX + 50f, y + 456f, buttonWidth - 100f, 44f), "Exit") && Application.isPlaying)
             Application.Quit();
+    }
+
+    /// <summary>A title-screen button that slides in (staggered by `order`) and nudges right on hover.</summary>
+    private static bool MenuButton(int order, Rect rect, string label, bool primary = false)
+    {
+        var intro = Intro(0.12f + order * 0.07f);
+        PrototypeUITheme.GlobalAlpha = intro;
+        rect.x += (1f - intro) * 60f;
+        if (rect.Contains(Event.current.mousePosition) && intro >= 1f) rect.x += 5f;
+        var clicked = primary ? PrototypeUITheme.PrimaryButton(rect, label, 24) : PrototypeUITheme.Button(rect, label);
+        PrototypeUITheme.GlobalAlpha = 1f;
+        return clicked && intro >= 1f;
     }
 
     private void LoadSlots()

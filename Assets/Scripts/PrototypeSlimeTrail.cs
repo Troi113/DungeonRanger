@@ -13,6 +13,10 @@ public sealed class PrototypeSlimeTrail : MonoBehaviour
     [SerializeField] private float puddleRadius = 2.6f;
     [SerializeField] private float lifetime = 9f;
     [SerializeField] private float shrinkSeconds = 1.5f;
+    [SerializeField] private float splatSeconds = 0.22f;
+    [SerializeField] private float puddleHeight = 0.09f;
+    [SerializeField] private int bubblesPerPuddle = 3;
+    [SerializeField] private float bubbleCycle = 1.6f;
 
     private sealed class Puddle
     {
@@ -21,6 +25,10 @@ public sealed class PrototypeSlimeTrail : MonoBehaviour
         public Vector3 Position;
         public float Age;
         public float Radius;
+        public Renderer Rim;
+        public Transform[] Bubbles;
+        public Renderer[] BubbleRenderers;
+        public float[] BubblePhase;
     }
 
     // Puddles on the active floor; a short list, checked once per frame by the ranger.
@@ -28,7 +36,6 @@ public sealed class PrototypeSlimeTrail : MonoBehaviour
 
     private readonly List<Puddle> mine = new();
     private Vector3 lastDrop;
-    private Material slime;
     private PrototypeEnemy enemy;
     private PrototypeFogOfWar fog;
 
@@ -47,7 +54,6 @@ public sealed class PrototypeSlimeTrail : MonoBehaviour
     private void Start()
     {
         enemy = GetComponent<PrototypeEnemy>();
-        slime = PrototypeBootstrap.CreateMaterial("Goo Slime", new Color(0.35f, 0.8f, 0.3f));
         lastDrop = transform.position;
     }
 
@@ -62,8 +68,14 @@ public sealed class PrototypeSlimeTrail : MonoBehaviour
             if (remaining <= 0f) { Remove(puddle); continue; }
             var shrink = Mathf.Clamp01(remaining / shrinkSeconds);
             puddle.Radius = puddleRadius * shrink;
-            puddle.Transform.localScale = new Vector3(puddleRadius * 2f * shrink, 0.03f, puddleRadius * 2f * shrink);
-            puddle.Renderer.enabled = InView(puddle.Position);
+            // Splats in with a little overshoot, glistens, then dries up.
+            var splat = PrototypeGooFx.EaseOutBack(Mathf.Clamp01(puddle.Age / splatSeconds));
+            var size = puddleRadius * 2f * shrink * splat;
+            puddle.Transform.localScale = new Vector3(size, puddleHeight * shrink, size);
+            var visible = InView(puddle.Position);
+            puddle.Renderer.enabled = visible;
+            puddle.Rim.enabled = visible;
+            AnimateBubbles(puddle, visible, shrink);
         }
 
         if (enemy == null || !enemy.IsAlive) return;
@@ -76,18 +88,71 @@ public sealed class PrototypeSlimeTrail : MonoBehaviour
 
     private void Drop(Vector3 position)
     {
-        var disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        disc.name = "Goo_Slime";
-        Destroy(disc.GetComponent<Collider>());
+        var disc = new GameObject("Goo_Slime");
         disc.transform.SetParent(transform.parent, true);
         disc.transform.position = position;
-        disc.transform.localScale = new Vector3(puddleRadius * 2f, 0.03f, puddleRadius * 2f);
-        disc.GetComponent<Renderer>().sharedMaterial = slime;
-        var renderer = disc.GetComponent<Renderer>();
-        renderer.enabled = InView(position);
-        var puddle = new Puddle { Transform = disc.transform, Renderer = renderer, Position = position, Radius = puddleRadius };
+        disc.transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+        disc.transform.localScale = new Vector3(0.01f, puddleHeight, 0.01f);
+        var variant = Random.Range(0, 4);
+        disc.AddComponent<MeshFilter>().sharedMesh = PrototypeGooFx.PuddleMesh(variant);
+        var renderer = disc.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial = PrototypeGooFx.Slime;
+        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+        // Dark, slightly larger under-layer gives the slime a soaked edge on the stone.
+        var rim = new GameObject("Goo_Slime_Rim");
+        rim.transform.SetParent(disc.transform, false);
+        rim.transform.localPosition = new Vector3(0f, -0.35f, 0f);
+        rim.transform.localScale = new Vector3(1.07f, 0.5f, 1.07f);
+        rim.AddComponent<MeshFilter>().sharedMesh = PrototypeGooFx.PuddleMesh(variant);
+        var rimRenderer = rim.AddComponent<MeshRenderer>();
+        rimRenderer.sharedMaterial = PrototypeGooFx.SlimeRim;
+        rimRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+        var puddle = new Puddle
+        {
+            Transform = disc.transform, Renderer = renderer, Rim = rimRenderer, Position = position, Radius = puddleRadius,
+            Bubbles = new Transform[bubblesPerPuddle], BubbleRenderers = new Renderer[bubblesPerPuddle], BubblePhase = new float[bubblesPerPuddle]
+        };
+        for (var i = 0; i < bubblesPerPuddle; i++)
+        {
+            var bubble = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            bubble.name = "Goo_Bubble";
+            Destroy(bubble.GetComponent<Collider>());
+            bubble.transform.SetParent(transform.parent, true);
+            var bubbleRenderer = bubble.GetComponent<Renderer>();
+            bubbleRenderer.sharedMaterial = PrototypeGooFx.Bubble;
+            bubbleRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            puddle.Bubbles[i] = bubble.transform;
+            puddle.BubbleRenderers[i] = bubbleRenderer;
+            puddle.BubblePhase[i] = Random.value;
+            PlaceBubble(puddle, i);
+        }
+        renderer.enabled = rimRenderer.enabled = InView(position);
         mine.Add(puddle);
         Active.Add(puddle);
+    }
+
+    /// <summary>Bubbles swell on the slime and pop, then rise again somewhere else.</summary>
+    private void AnimateBubbles(Puddle puddle, bool visible, float shrink)
+    {
+        for (var i = 0; i < puddle.Bubbles.Length; i++)
+        {
+            var before = puddle.BubblePhase[i];
+            var phase = Mathf.Repeat(before + Time.deltaTime / bubbleCycle, 1f);
+            puddle.BubblePhase[i] = phase;
+            if (phase < before) PlaceBubble(puddle, i);
+            var swell = phase < 0.85f ? Mathf.SmoothStep(0f, 1f, phase / 0.85f) : 0f;
+            var size = 0.38f * swell * shrink;
+            puddle.Bubbles[i].localScale = new Vector3(size, size * 0.8f, size);
+            puddle.BubbleRenderers[i].enabled = visible && size > 0.01f;
+        }
+    }
+
+    private void PlaceBubble(Puddle puddle, int index)
+    {
+        var offset = Random.insideUnitCircle * puddleRadius * 0.6f;
+        puddle.Bubbles[index].position = puddle.Position + new Vector3(offset.x, puddleHeight * 0.8f, offset.y);
     }
 
     /// <summary>True when the cell is visible right now (or there is no fog on this floor).</summary>
@@ -102,7 +167,14 @@ public sealed class PrototypeSlimeTrail : MonoBehaviour
     {
         mine.Remove(puddle);
         Active.Remove(puddle);
+        DestroyPuddle(puddle);
+    }
+
+    private static void DestroyPuddle(Puddle puddle)
+    {
         if (puddle.Transform != null) Destroy(puddle.Transform.gameObject);
+        foreach (var bubble in puddle.Bubbles)
+            if (bubble != null) Destroy(bubble.gameObject);
     }
 
     private void OnDisable()
@@ -111,7 +183,7 @@ public sealed class PrototypeSlimeTrail : MonoBehaviour
         foreach (var puddle in mine)
         {
             Active.Remove(puddle);
-            if (puddle.Transform != null) Destroy(puddle.Transform.gameObject);
+            DestroyPuddle(puddle);
         }
         mine.Clear();
     }

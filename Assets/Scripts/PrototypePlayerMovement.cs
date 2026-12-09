@@ -17,6 +17,9 @@ public sealed class PrototypePlayerMovement : MonoBehaviour
     private CharacterController characterController;
     private float verticalVelocity;
     private Vector3 tumbleDirection;
+
+    /// <summary>1 right after a tumble, falling to 0 when the next tumble is ready (for the HUD).</summary>
+    public float TumbleCooldownFraction => tumbleCooldown > 0f ? Mathf.Clamp01((nextTumbleTime - Time.time) / tumbleCooldown) : 0f;
     private float tumbleElapsed;
     private float nextTumbleTime;
     private Quaternion tumbleStartRotation;
