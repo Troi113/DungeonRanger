@@ -4,7 +4,8 @@ using UnityEngine;
 /// Presentation only: an original cute-slime look for Goo built from primitives (a glossy
 /// teardrop tip, big glowing yellow eyes with slit pupils and angry brows, and a mouth on the body's +Z side). When Goo is hit it
 /// squashes and briefly pulls a random silly face: squinting (> <), shocked (O O with an
-/// open mouth), or derpy (mismatched eyes, tongue out).
+/// open mouth), or derpy (mismatched eyes, tongue out). The boss intro also uses a cute face
+/// (big shiny eyes, blush, a little smile) and a scary one (slit eyes, fanged maw, red glow).
 /// </summary>
 [RequireComponent(typeof(PrototypeEnemy))]
 public sealed class PrototypeGooFace : MonoBehaviour
@@ -16,6 +17,8 @@ public sealed class PrototypeGooFace : MonoBehaviour
     private Transform face;
     private GameObject normal;
     private GameObject[] silly;
+    private GameObject cute;
+    private GameObject scary;
     private Vector3 baseScale;
     private float faceTimer;
     private float squashTimer;
@@ -106,6 +109,7 @@ public sealed class PrototypeGooFace : MonoBehaviour
         Part("Grin", silly[2].transform, PrimitiveType.Cube, new Vector3(0f, -h * 0.2f, front), new Vector3(r * 0.4f, h * 0.05f, 0.05f), mouthColor);
         Part("Tongue", silly[2].transform, PrimitiveType.Sphere, new Vector3(r * 0.1f, -h * 0.32f, front), new Vector3(r * 0.14f, h * 0.2f, 0.12f), tongue);
 
+        BuildIntroFaces(r, h, front, white, glow, black, mouthColor, tongue);
         ShowFace(-1);
         enemy.AttachExtraRenderers(face.GetComponentsInChildren<Renderer>(true));
     }
@@ -163,6 +167,77 @@ public sealed class PrototypeGooFace : MonoBehaviour
     {
         normal.SetActive(index < 0);
         for (var i = 0; i < silly.Length; i++) silly[i].SetActive(i == index);
+        if (cute != null) cute.SetActive(false);
+        if (scary != null) scary.SetActive(false);
+    }
+
+    public enum IntroFace { Normal, Cute, Scary }
+
+    /// <summary>The boss intro's faces: big sparkly eyes and blush, then slit eyes and a fanged maw.</summary>
+    public void SetIntroFace(IntroFace kind)
+    {
+        if (normal == null) return;
+        ShowFace(-1);
+        if (kind == IntroFace.Normal) return;
+        normal.SetActive(false);
+        (kind == IntroFace.Cute ? cute : scary).SetActive(true);
+    }
+
+    /// <summary>Scales the body for the intro (squishy bounce, menacing stretch); normal play overwrites it.</summary>
+    public void SetIntroScale(float squashX, float stretchY) =>
+        transform.localScale = new Vector3(baseScale.x * squashX, baseScale.y * stretchY, baseScale.z * squashX);
+
+    private void BuildIntroFaces(float r, float h, float front, Material white, Material glow, Material black, Material mouthColor, Material tongue)
+    {
+        var blush = PrototypeBootstrap.CreateMaterial("Goo Blush", new Color(1f, 0.55f, 0.7f));
+        cute = new GameObject("Face_Cute");
+        cute.transform.SetParent(face, false);
+        foreach (var side in new[] { -1f, 1f })
+        {
+            // Big round shiny eyes: dark, with two white highlights.
+            var center = new Vector3(side * r * 0.32f, h * 0.1f, front);
+            Part("Eye", cute.transform, PrimitiveType.Sphere, center, new Vector3(r * 0.42f, r * 0.5f, r * 0.2f), black);
+            Part("Shine", cute.transform, PrimitiveType.Sphere, center + new Vector3(-r * 0.07f, r * 0.1f, r * 0.08f), Vector3.one * r * 0.15f, white);
+            Part("Shine_Small", cute.transform, PrimitiveType.Sphere, center + new Vector3(r * 0.08f, -r * 0.1f, r * 0.08f), Vector3.one * r * 0.07f, white);
+            Part("Blush", cute.transform, PrimitiveType.Sphere, new Vector3(side * r * 0.55f, -h * 0.1f, front * 0.97f), new Vector3(r * 0.22f, r * 0.11f, 0.06f), blush);
+            // A little "w" smile.
+            var smile = Part("Smile", cute.transform, PrimitiveType.Cube, new Vector3(side * r * 0.06f, -h * 0.2f, front), new Vector3(r * 0.13f, h * 0.035f, 0.05f), mouthColor);
+            smile.localRotation = Quaternion.Euler(0f, 0f, side * -28f);
+        }
+        Part("Tongue_Tip", cute.transform, PrimitiveType.Sphere, new Vector3(0f, -h * 0.25f, front), new Vector3(r * 0.08f, h * 0.06f, 0.05f), tongue);
+
+        scary = new GameObject("Face_Scary");
+        scary.transform.SetParent(face, false);
+        Eye(scary.transform, -0.34f, r, h, front, 0.44f, glow, black, 0.16f, default, 4f);
+        Eye(scary.transform, 0.34f, r, h, front, 0.44f, glow, black, 0.16f, default, 4f);
+        foreach (var side in new[] { -1f, 1f })
+        {
+            var brow = Part("Brow", scary.transform, PrimitiveType.Cube, new Vector3(side * r * 0.3f, h * 0.36f, front + 0.06f),
+                new Vector3(r * 0.52f, h * 0.09f, 0.1f), black);
+            brow.localRotation = Quaternion.Euler(0f, 0f, side * 34f);
+        }
+        // A wide gaping maw lined with fangs.
+        Part("Maw", scary.transform, PrimitiveType.Sphere, new Vector3(0f, -h * 0.3f, front * 0.98f), new Vector3(r * 0.8f, h * 0.36f, 0.12f), black);
+        for (var i = 0; i < 6; i++)
+        {
+            var x = (i - 2.5f) / 2.5f;
+            var top = Part("Fang", scary.transform, PrimitiveType.Cube, new Vector3(x * r * 0.3f, -h * 0.17f, front + 0.04f), Vector3.one * r * 0.09f, white);
+            top.localRotation = Quaternion.Euler(0f, 0f, 45f);
+            top.localScale = new Vector3(r * 0.08f, r * 0.08f * (1f + (1f - Mathf.Abs(x)) * 0.8f), 0.04f);
+            if (i % 2 == 0) continue;
+            var bottom = Part("Fang_Low", scary.transform, PrimitiveType.Cube, new Vector3(x * r * 0.26f, -h * 0.43f, front + 0.04f), Vector3.one * r * 0.07f, white);
+            bottom.localRotation = Quaternion.Euler(0f, 0f, 45f);
+        }
+        var light = new GameObject("Scary_Glow").AddComponent<Light>();
+        light.transform.SetParent(scary.transform, false);
+        light.transform.localPosition = new Vector3(0f, 0f, front + r * 0.5f);
+        light.type = LightType.Point;
+        light.color = new Color(1f, 0.35f, 0.1f);
+        light.range = r * 2.5f;
+        light.intensity = 3f;
+        light.shadows = LightShadows.None;
+        cute.SetActive(false);
+        scary.SetActive(false);
     }
 
     /// <summary>`slit` stretches the pupil tall and thin (1 is round).</summary>

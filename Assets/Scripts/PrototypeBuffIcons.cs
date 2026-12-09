@@ -9,7 +9,7 @@ using UnityEngine;
 /// </summary>
 public static class PrototypeBuffIcons
 {
-    public enum Kind { Burning, Poisoned, Toxic, Paralyzed, Gripped, Bleeding, Oozed, Slowed, Invisible, Barkskin, Crippled, Healing, Hungry, Famished }
+    public enum Kind { Burning, Poisoned, Toxic, Paralyzed, Gripped, Bleeding, Oozed, Slowed, Invisible, Barkskin, Crippled, Healing, Hungry, Famished, Followup }
 
     private const int Size = 16;
     private static readonly Dictionary<Kind, Texture2D> Cache = new();
@@ -27,10 +27,11 @@ public static class PrototypeBuffIcons
         PrototypeStatusEffectType.Invisible => Kind.Invisible,
         PrototypeStatusEffectType.Barkskin => Kind.Barkskin,
         PrototypeStatusEffectType.Crippled => Kind.Crippled,
+        PrototypeStatusEffectType.FollowupStrike => Kind.Followup,
         _ => Kind.Healing
     };
 
-    public static bool IsBuff(Kind kind) => kind is Kind.Invisible or Kind.Barkskin or Kind.Healing;
+    public static bool IsBuff(Kind kind) => kind is Kind.Invisible or Kind.Barkskin or Kind.Healing or Kind.Followup;
 
     public static Texture2D Get(Kind kind)
     {
@@ -131,6 +132,11 @@ public static class PrototypeBuffIcons
                 main = new Color(0.35f, 0.9f, 0.4f); light = new Color(0.8f, 1f, 0.8f);
                 p = new[] { "............", "....####....", "....#++#....", "....#++#....", ".####++####.", ".#++++++++#.",
                             ".#++++++++#.", ".####++####.", "....#++#....", "....#++#....", "....####....", "............" };
+                return;
+            case Kind.Followup: // an arrow crossed with a blade
+                main = new Color(1f, 0.7f, 0.25f); light = new Color(1f, 0.95f, 0.7f);
+                p = new[] { "##.......+++", "###.....+++.", ".###...+++..", "..###.+++...", "...###++....", "....#+#.....",
+                            "....++##....", "...+++.##...", "..+++...##..", ".###.....##.", "###.......#.", "##.........." };
                 return;
             case Kind.Hungry:
                 main = new Color(0.8f, 0.55f, 0.25f); light = new Color(1f, 0.8f, 0.5f);

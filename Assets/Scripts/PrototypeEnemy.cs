@@ -28,6 +28,8 @@ public sealed class PrototypeEnemy : MonoBehaviour
     [SerializeField] private int defense;
     [SerializeField] private float hitSlowDuration = 1.5f;
     [SerializeField, Range(0f, 1f)] private float hitSpeedMultiplier = 0.5f;
+    [Tooltip("After being hit, the enemy hunts the ranger this long even out of sight (it never gives up mid-fight).")]
+    [SerializeField] private float hitHuntSeconds = 10f;
     [Header("Aggressive mobs (crabs)")]
     [SerializeField] private float aggressiveSightMultiplier = 1.5f;
     [SerializeField] private float aggressiveAttackCooldown = 0.75f;
@@ -53,6 +55,7 @@ public sealed class PrototypeEnemy : MonoBehaviour
     private PrototypeInventory playerInventory;
     private Vector2Int lastSeenPlayer;
     private float slowRemaining;
+    private float huntUntil;
     private bool isBoss;
     private PrototypeGooCharge charge;
     private int maxHealth;
@@ -211,15 +214,17 @@ public sealed class PrototypeEnemy : MonoBehaviour
             lastSeenPlayer = PrototypeLevelGenerator.WorldToGrid(player.transform.position);
         }
 
-        if (canSeePlayer)
+        // A hit keeps it hunting: slowed for a moment, but it keeps coming and keeps attacking.
+        var hunting = !invisible && Time.time < huntUntil;
+        if (canSeePlayer || hunting)
         {
             WakeUp();
             noticedPlayer = true;
             lastSeenPlayer = PrototypeLevelGenerator.WorldToGrid(player.transform.position);
-            if (charge != null && charge.TryStart()) return;
+            if (canSeePlayer && charge != null && charge.TryStart()) return;
             var planarDistance = distanceToPlayer;
             planarDistance.y = 0f;
-            if (planarDistance.magnitude <= attackRange)
+            if (canSeePlayer && planarDistance.magnitude <= attackRange)
             {
                 AttackPlayer();
                 return;
@@ -298,6 +303,7 @@ public sealed class PrototypeEnemy : MonoBehaviour
         if (player != null)
         {
             noticedPlayer = true;
+            huntUntil = Time.time + hitHuntSeconds;
             lastSeenPlayer = PrototypeLevelGenerator.WorldToGrid(player.transform.position);
             RebuildPath(PrototypeLevelGenerator.WorldToGrid(transform.position), lastSeenPlayer);
         }

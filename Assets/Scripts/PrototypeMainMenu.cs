@@ -227,7 +227,7 @@ public sealed class PrototypeMainMenu : MonoBehaviour
     {
         var entries = PrototypeLeaderboard.Entries;
         var rows = Mathf.Max(1, entries.Count);
-        var panel = Panel(520f, 190f + rows * 30f, "Leaderboards", PrototypeUITheme.Trophy);
+        var panel = Panel(660f, 190f + rows * 30f, "Leaderboards", PrototypeUITheme.Trophy);
         var x = panel.x + 36f;
         var y = panel.y + 74f;
         if (entries.Count == 0)
@@ -235,20 +235,22 @@ public sealed class PrototypeMainMenu : MonoBehaviour
         else
         {
             PrototypeUITheme.Label(new Rect(x, y, 40f, 24f), "#", 13, PrototypeUITheme.Muted);
-            PrototypeUITheme.Label(new Rect(x + 40f, y, 90f, 24f), "Score", 13, PrototypeUITheme.Muted);
-            PrototypeUITheme.Label(new Rect(x + 130f, y, 110f, 24f), "Result", 13, PrototypeUITheme.Muted);
-            PrototypeUITheme.Label(new Rect(x + 240f, y, 70f, 24f), "Time", 13, PrototypeUITheme.Muted);
-            PrototypeUITheme.Label(new Rect(x + 310f, y, 140f, 24f), "Date", 13, PrototypeUITheme.Muted);
+            PrototypeUITheme.Label(new Rect(x + 40f, y, 150f, 24f), "Name", 13, PrototypeUITheme.Muted);
+            PrototypeUITheme.Label(new Rect(x + 190f, y, 80f, 24f), "Score", 13, PrototypeUITheme.Muted);
+            PrototypeUITheme.Label(new Rect(x + 270f, y, 100f, 24f), "Result", 13, PrototypeUITheme.Muted);
+            PrototypeUITheme.Label(new Rect(x + 370f, y, 70f, 24f), "Time", 13, PrototypeUITheme.Muted);
+            PrototypeUITheme.Label(new Rect(x + 440f, y, 140f, 24f), "Date", 13, PrototypeUITheme.Muted);
             for (var i = 0; i < entries.Count; i++)
             {
                 var e = entries[i];
                 var rowY = y + 26f + i * 30f;
                 var color = i == 0 ? PrototypeUITheme.Gold : PrototypeUITheme.Parchment;
                 PrototypeUITheme.Label(new Rect(x, rowY, 40f, 28f), (i + 1).ToString(), 15, color, TextAnchor.MiddleLeft, true);
-                PrototypeUITheme.Label(new Rect(x + 40f, rowY, 90f, 28f), e.Score.ToString(), 15, color, TextAnchor.MiddleLeft, true);
-                PrototypeUITheme.Label(new Rect(x + 130f, rowY, 110f, 28f), e.Victory ? "Victory" : $"Floor {e.Floor}", 14, e.Victory ? PrototypeUITheme.Gold : PrototypeUITheme.Parchment);
-                PrototypeUITheme.Label(new Rect(x + 240f, rowY, 70f, 28f), PrototypeLeaderboard.FormatTime(e.Seconds), 14, PrototypeUITheme.Parchment);
-                PrototypeUITheme.Label(new Rect(x + 310f, rowY, 140f, 28f), e.DateText, 13, PrototypeUITheme.Muted);
+                PrototypeUITheme.Label(new Rect(x + 40f, rowY, 150f, 28f), e.DisplayName, 15, color, TextAnchor.MiddleLeft, true);
+                PrototypeUITheme.Label(new Rect(x + 190f, rowY, 80f, 28f), e.Score.ToString(), 15, color, TextAnchor.MiddleLeft, true);
+                PrototypeUITheme.Label(new Rect(x + 270f, rowY, 100f, 28f), e.Victory ? "Victory" : $"Floor {e.Floor}", 14, e.Victory ? PrototypeUITheme.Gold : PrototypeUITheme.Parchment);
+                PrototypeUITheme.Label(new Rect(x + 370f, rowY, 70f, 28f), PrototypeLeaderboard.FormatTime(e.Seconds), 14, PrototypeUITheme.Parchment);
+                PrototypeUITheme.Label(new Rect(x + 440f, rowY, 140f, 28f), e.DateText, 13, PrototypeUITheme.Muted);
             }
         }
         if (PrototypeUITheme.Button(new Rect(panel.x + 40f, panel.yMax - 72f, panel.width - 80f, 48f), "Back")) Open(MenuView.Main);
@@ -256,7 +258,7 @@ public sealed class PrototypeMainMenu : MonoBehaviour
 
     private void DrawSettings()
     {
-        var panel = Panel(460f, 440f, "Settings", PrototypeUITheme.Icon(1, 3));
+        var panel = Panel(460f, 498f, "Settings", PrototypeUITheme.Icon(1, 3));
         var x = panel.x + 40f;
         var width = panel.width - 80f;
         PrototypeSettingsUI.SoundSlider(x, panel.y + 80f, width);
@@ -265,7 +267,8 @@ public sealed class PrototypeMainMenu : MonoBehaviour
             PrototypeSettings.SetFullscreen(!PrototypeSettings.Fullscreen);
         PrototypeSettingsUI.ScreenShakeButton(new Rect(x, panel.y + 210f, width, 46f));
         PrototypeSettingsUI.BattleTextButton(new Rect(x, panel.y + 268f, width, 46f));
-        if (PrototypeUITheme.Button(new Rect(x, panel.y + 358f, width, 46f), "Back")) Open(MenuView.Main);
+        PrototypeSettingsUI.GraphicsButton(new Rect(x, panel.y + 326f, width, 46f));
+        if (PrototypeUITheme.Button(new Rect(x, panel.y + 416f, width, 46f), "Back")) Open(MenuView.Main);
     }
 
     private static void StartNewGame(int slot)

@@ -41,6 +41,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
     [Tooltip("Chance that a generated rat is an albino rat (Pixel Dungeon uses 1 in 30).")]
     [SerializeField, Range(0f, 1f)] private float albinoRatChance = 1f / 30f;
     [SerializeField, Range(0f, 1f)] private float mimicChance = 0.35f;
+    [SerializeField] private string bossIntroSubtitle = "Adorable. Unstoppable. Mostly slime.";
     // Share of regular enemies that start awake and wandering (the rest sleep).
     [SerializeField, Range(0f, 1f)] private float wanderingChance = 0.2f;
     // Share of doors (outside the starting room, floors 1-4) generated hidden.
@@ -63,10 +64,45 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
     private void Update()
     {
         if (bossSealed || Floor != 5 || bossGoo == null || !bossGoo.IsAlive || player == null) return;
-        if (!bossRoomBounds.Contains(PrototypeLevelGenerator.WorldToGrid(player.transform.position))) return;
+        // The fight (intro, seal, boss bar, boss music) starts the moment the ranger and Goo meet:
+        // in the same room (any room; Goo hunts the ranger across the floor) or close by in a corridor.
+        if (!RangerMeetsGoo()) return;
         bossSealed = true;
         bossGoo.AlertTo(player);
-        PrototypeGameUI.ShowNotice("The way back is sealed!");
+        // Comic-book intro first (cute, then scary); the seal notice shows when play resumes.
+        PrototypeBossIntro.Play(bossGoo.transform, bossGoo.DisplayName, bossIntroSubtitle,
+            () => PrototypeGameUI.ShowNotice("The way back is sealed!"));
+    }
+
+    [SerializeField] private float bossMeetDistanceCells = 3f;
+
+    private bool RangerMeetsGoo()
+    {
+        // Only once Goo is actually on screen: lit by the fog of war (read only) and not behind a
+        // wall or closed door, so the intro's camera always has Goo to show.
+        if (!bossGoo.IsVisible || !ClearSightToGoo()) return false;
+        var playerCell = PrototypeLevelGenerator.WorldToGrid(player.transform.position);
+        var gooCell = PrototypeLevelGenerator.WorldToGrid(bossGoo.transform.position);
+        if ((playerCell - gooCell).sqrMagnitude <= bossMeetDistanceCells * bossMeetDistanceCells) return true;
+        if (!floors.TryGetValue(Floor, out var state) || state.Layout == null) return false;
+        foreach (var room in state.Layout.RoomBounds)
+        {
+            // The doorway counts as part of the room.
+            var grown = new RectInt(room.xMin - 1, room.yMin - 1, room.width + 2, room.height + 2);
+            if (grown.Contains(playerCell) && grown.Contains(gooCell)) return true;
+        }
+        return false;
+    }
+
+    private bool ClearSightToGoo()
+    {
+        var from = player.transform.position + Vector3.up;
+        var offset = bossGoo.transform.position + Vector3.up - from;
+        var distance = offset.magnitude;
+        if (distance < 0.01f) return true;
+        foreach (var hit in Physics.RaycastAll(from, offset / distance, distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            if (hit.collider.name.StartsWith("Wall_") || hit.collider.name == "Door_Panel") return false;
+        return true;
     }
 
     private static RectInt RoomContaining(PrototypeLevelGenerator.Layout layout, Vector2Int cell)
@@ -692,6 +728,32 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         foreach (var value in encoded) yield return new Vector2Int(value % 1000, value / 1000);
     }
 
+#if UNITY_EDITOR
+    /// <summary>Editor testing only (DungeonRanger > Debug > Jump To Floor 5): descend to floor 5's entrance and save.</summary>
+    public void DebugJumpToFloor5()
+    {
+        while (Floor < 5 && !player.GetComponent<PrototypePlayerStats>().IsDead) Descend();
+        SaveRun();
+    }
+
+    /// <summary>Editor testing only (DungeonRanger > Debug > Jump To Goo): descend to floor 5 and stand just outside Goo's reach in its room.</summary>
+    public void DebugJumpToGoo()
+    {
+        while (Floor < 5 && !player.GetComponent<PrototypePlayerStats>().IsDead) Descend();
+        if (bossGoo == null || !floors.TryGetValue(Floor, out var state) || state.Layout == null) return;
+        var gooCell = PrototypeLevelGenerator.WorldToGrid(bossGoo.transform.position);
+        var best = gooCell;
+        var bestScore = float.MaxValue;
+        foreach (var cell in state.Layout.WalkableCells)
+        {
+            if (!bossRoomBounds.Contains(cell)) continue;
+            var score = Mathf.Abs((cell - gooCell).magnitude - 2.5f);
+            if (score < bestScore) { bestScore = score; best = cell; }
+        }
+        MovePlayer(PrototypeLevelGenerator.GridToWorld(best, 0f));
+    }
+#endif
+
     private void MovePlayer(Vector3 position)
     {
         var controller = player.GetComponent<CharacterController>();
@@ -790,10 +852,17 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         foreach (var thing in floorRoot.GetComponentsInChildren<PrototypeInteractable>(true)) avoid.Add(PrototypeLevelGenerator.WorldToGrid(thing.transform.position));
         foreach (var door in floorRoot.GetComponentsInChildren<PrototypeDoor>(true)) avoid.Add(PrototypeLevelGenerator.WorldToGrid(door.transform.position));
         var entrance = RoomContaining(layout, PrototypeLevelGenerator.WorldToGrid(layout.PlayerSpawn));
+        // Never in the same room as a real chest.
+        var chestRooms = new List<RectInt>();
+        foreach (var chest in floorRoot.GetComponentsInChildren<PrototypeChest>(true))
+        {
+            var chestCell = PrototypeLevelGenerator.WorldToGrid(chest.transform.position);
+            foreach (var room in layout.RoomBounds) if (room.Contains(chestCell)) chestRooms.Add(room);
+        }
         var candidates = new List<Vector2Int>();
         foreach (var room in layout.RoomBounds)
         {
-            if (room.Equals(entrance) || (layout.HasTreasureRoom && room.Equals(layout.TreasureRoom))) continue;
+            if (room.Equals(entrance) || (layout.HasTreasureRoom && room.Equals(layout.TreasureRoom)) || chestRooms.Contains(room)) continue;
             for (var x = room.xMin + 1; x < room.xMax - 1; x++)
             for (var y = room.yMin + 1; y < room.yMax - 1; y++)
             {

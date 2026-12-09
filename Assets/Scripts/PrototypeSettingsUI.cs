@@ -21,6 +21,13 @@ public static class PrototypeSettingsUI
             PrototypeSettings.SetScreenShake(!PrototypeSettings.ScreenShake);
     }
 
+    /// <summary>Cycles graphics quality Low -> Medium -> High.</summary>
+    public static void GraphicsButton(Rect rect)
+    {
+        if (PrototypeUITheme.Button(rect, $"Graphics: {PrototypeSettings.GraphicsName(PrototypeSettings.Graphics)}") && Application.isPlaying)
+            PrototypeSettings.SetGraphics((PrototypeGraphicsQuality)(((int)PrototypeSettings.Graphics + 1) % 3));
+    }
+
     /// <summary>Shows or hides the floating numbers and words over the battlefield.</summary>
     public static void BattleTextButton(Rect rect)
     {

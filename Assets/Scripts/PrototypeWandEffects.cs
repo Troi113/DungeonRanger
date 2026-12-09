@@ -8,13 +8,17 @@ using UnityEngine;
 ///   Lightning (instant): (5 + level/2)..(10 + level) to the first creature in line, then arcs to a
 ///     random creature next to the last one hit for half to full of that damage, again and again;
 ///     double damage to anyone standing in water.
-///   Poison: poisons every creature in the cell it lands in for 5 + level seconds (1 damage per second).
+///   Poison: poisons every creature in the cell it lands in for 5 + level seconds (1 damage per second),
+///     and bursts into a toxic gas cloud like a toxic gas trap, whether it hits a creature or a wall.
 ///   Flock: level + 2 magic sheep around the landing spot (in front of a creature hit) for
 ///     level + 3 (+0..2) seconds.
 /// </summary>
 public static class PrototypeWandEffects
 {
     private const float LightningRange = 40f;
+    // Same cloud as a toxic gas trap (PrototypeTrap.SeedBlob).
+    private const int ToxicCloudBase = 300;
+    private const int ToxicCloudPerFloor = 20;
 
     public static void Impact(string wandId, int level, PrototypeEnemy enemy, Vector3 point, Vector3 lastFree)
     {
@@ -37,7 +41,8 @@ public static class PrototypeWandEffects
             }
             case PrototypeWands.Poison:
             {
-                var cell = PrototypeLevelGenerator.WorldToGrid(enemy != null ? enemy.transform.position : lastFree);
+                var gasAt = enemy != null ? enemy.transform.position : lastFree;
+                var cell = PrototypeLevelGenerator.WorldToGrid(gasAt);
                 var poisoned = 0;
                 foreach (var target in EnemiesInCell(cell, enemy))
                 {
@@ -45,7 +50,10 @@ public static class PrototypeWandEffects
                     PrototypeGameLog.Add($"The {target.DisplayName} is poisoned.");
                     poisoned++;
                 }
-                if (poisoned == 0) PrototypeGameLog.Add("Nothing happens.");
+                // The glob bursts into a toxic cloud the size of a toxic gas trap's, on an enemy or a wall alike.
+                var floor = Object.FindAnyObjectByType<PrototypeDungeonRun>()?.Floor ?? 1;
+                PrototypeBlobs.Active?.Seed(PrototypeBlobs.Kind.ToxicGas, gasAt, ToxicCloudBase + ToxicCloudPerFloor * floor);
+                PrototypeGameLog.Add(poisoned > 0 ? "The venom bursts into a cloud of toxic gas!" : "The glob bursts into a cloud of toxic gas!");
                 CellBurst(cell, new Color(0.45f, 0.95f, 0.2f));
                 break;
             }

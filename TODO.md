@@ -425,3 +425,10 @@ The goal is to make the game playable first, then improve visuals, content, bala
 - The slime trail and glob still create/destroy GameObjects per puddle/bubble/splat (prototype shortcut; pool them if Goo gets heavier).
 - Rebuild WebGL / Windows / Mac submission builds so they include the new UI, font, logo and app icon.
 
+## Gameplay tweak follow-ups
+
+- Play-test: lightning trap next to water, K-hit enemies chasing, mimic tell after a search, turning while gripped, poison wand cloud, boss bar/music on entering Goo's room.
+- Mimic "suspected" state is not saved (a reload hides the tell until you search again).
+- Root cause of "enemies stop attacking after a K hit" was not pinned down; the 10 s hunt timer works around it.
+- Boss intro: Goo's cute face reads small under the pink wash from the high camera; a lower angle hits the sewer waterline. Tune `cuteDistance` / camera height if it should be closer.
+

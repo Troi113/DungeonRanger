@@ -3,7 +3,7 @@ using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Background music that follows the game: menu theme wherever the main menu shows, dungeon ambience on
-/// floors 1-4, the Goo battle theme on floor 5, and the victory fanfare on the ending screen.
+/// floors 1-4, the Goo battle theme once the ranger enters Goo's room, and the victory fanfare on the ending screen.
 /// Tracks load from Resources/Music (Assets/Audio/Resources/Music); replace a WAV/OGG/MP3
 /// with the same name to swap a song. Crossfades between tracks; overall volume follows
 /// Settings (AudioListener.volume). Created automatically and kept across scenes.
@@ -80,7 +80,9 @@ public sealed class PrototypeMusic : MonoBehaviour
         if (scene == "Victory") return VictoryTrack;
         if (run == null) run = FindAnyObjectByType<PrototypeDungeonRun>();
         if (run == null) return currentTrack;
-        return run.Floor >= 5 && !run.Victory ? BossTrack : DungeonTrack;
+        // The Goo theme starts only once the ranger and Goo share a room (the fight seals).
+        // During the boss intro it waits for the scary beat.
+        return run.IsBossSealed && !PrototypeBossIntro.HoldBossMusic ? BossTrack : DungeonTrack;
     }
 
     private void Play(string trackName)

@@ -324,6 +324,8 @@ public static class PrototypeTrapSounds
             var length = (int)(SampleRate * seconds);
             var extra = (int)(SampleRate * overlap);
             var raw = Render(seconds + overlap, sample);
+            // Float rounding can leave the render a sample or two short of length + extra.
+            extra = Mathf.Min(extra, raw.Length - length);
             var data = new float[length];
             System.Array.Copy(raw, data, length);
             for (var i = 0; i < extra; i++)

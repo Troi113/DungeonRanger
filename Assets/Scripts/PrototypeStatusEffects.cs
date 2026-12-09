@@ -14,7 +14,8 @@ public enum PrototypeStatusEffectType
     Burning,
     Barkskin,
     Crippled,
-    Healing
+    Healing,
+    FollowupStrike
 }
 
 /// <summary>
@@ -31,6 +32,7 @@ public enum PrototypeStatusEffectType
 ///   Slowed    (10)       moving and attacking at half speed.
 ///   Paralyzed (10)       cannot move or act.  Gripped: cannot move.
 ///   Invisible (15)       enemies cannot see you.  Barkskin: extra armor (talent).
+///   FollowupStrike (4) talent buff from a bow hit; the next melee hit spends it. Only one at a time.
 ///   Healing   (turns)    Potion of Healing: restores its health a share per turn; the first
 ///                        turn comes a moment after play resumes (turns use game time).
 /// Hunger's Hungry / Starving debuffs live in PrototypeHunger and show alongside these.
@@ -110,6 +112,7 @@ public sealed class PrototypeStatusEffects : MonoBehaviour
             PrototypeStatusEffectType.Barkskin => "Your skin hardens like bark.",
             PrototypeStatusEffectType.Crippled => "You are crippled.",
             PrototypeStatusEffectType.Healing => "A healing warmth spreads through you.",
+            PrototypeStatusEffectType.FollowupStrike => "Followup Strike ready: your next melee hit lands harder.",
             _ => $"You are affected by {type}."
         });
     }

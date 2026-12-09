@@ -436,6 +436,22 @@ public static class PrototypeUITheme
     public static Font RegularFont => regularFont != null ? regularFont : regularFont = Resources.Load<Font>(FontRoot + "RangerCarved-Regular");
     public static Font BoldFont => boldFont != null ? boldFont : boldFont = Resources.Load<Font>(FontRoot + "RangerCarved-Bold");
 
+    private static GUIStyle fieldStyle;
+
+    /// <summary>A one-line text box on a plate (`controlName` lets callers check focus).</summary>
+    public static string TextField(Rect rect, string text, int size, string controlName, int maxLength)
+    {
+        DrawPlate(rect, 1f);
+        if (fieldStyle == null || fieldStyle.fontSize != Mathf.RoundToInt(size * FontSizeScale))
+        {
+            fieldStyle = new GUIStyle(GetStyle(size, TextAnchor.MiddleCenter, true, false));
+            fieldStyle.normal.textColor = fieldStyle.focused.textColor = fieldStyle.hover.textColor = Ui(Parchment);
+        }
+        GUI.SetNextControlName(controlName);
+        var inner = new Rect(rect.x + 10f, rect.y + 2f, rect.width - 20f, rect.height - 4f);
+        return GUI.TextField(inner, text ?? "", maxLength, fieldStyle);
+    }
+
     private static GUIStyle GetStyle(int size, TextAnchor anchor, bool bold, bool wrap)
     {
         var key = size * 100 + (int)anchor * 4 + (bold ? 2 : 0) + (wrap ? 1 : 0);

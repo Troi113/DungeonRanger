@@ -25,8 +25,11 @@ public sealed class PrototypeItemPickup : PrototypeInteractable
     public override void Interact(PrototypePlayerMovement player)
     {
         var inventory = player != null ? player.GetComponent<PrototypeInventory>() : null;
-        if (!gameObject.activeInHierarchy || inventory == null || item == null || !inventory.TryAdd(item))
+        if (!gameObject.activeInHierarchy || inventory == null || item == null) return;
+        if (!inventory.TryAdd(item))
         {
+            // The only way TryAdd fails for a real item is no free (or stackable) backpack slot.
+            PrototypeGameUI.ShowNotice("Your inventory is full!");
             return;
         }
 

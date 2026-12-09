@@ -59,7 +59,7 @@ public sealed class PrototypeGameUI : MonoBehaviour
     public static bool IsInventoryOpen { get; private set; }
     public static bool IsPauseMenuOpen { get; private set; }
     public static bool IsTalentsOpen { get; private set; }
-    public static bool IsGamePaused => IsInventoryOpen || IsPauseMenuOpen || IsTalentsOpen;
+    public static bool IsGamePaused => IsInventoryOpen || IsPauseMenuOpen || IsTalentsOpen || PrototypeBossIntro.IsPlaying;
     private int talentCursor;
 
     public void Initialize(GameObject player)
@@ -120,7 +120,8 @@ public sealed class PrototypeGameUI : MonoBehaviour
 
     private void Update()
     {
-        if (Keyboard.current == null) return;
+        // The boss intro owns the keyboard (Space/Enter/Esc skip it) and hides the HUD.
+        if (Keyboard.current == null || PrototypeBossIntro.IsPlaying) return;
         HandleCombatLogToggle(Keyboard.current);
 
         if (Keyboard.current.escapeKey.wasPressedThisFrame)
@@ -186,7 +187,7 @@ public sealed class PrototypeGameUI : MonoBehaviour
             HandleInventoryInput();
         }
 
-        if (stats != null && stats.IsDead && Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame)
+        if (stats != null && stats.IsDead && !PrototypeNameEntry.IsTyping && Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame)
         {
             RestartRun();
         }
@@ -239,6 +240,7 @@ public sealed class PrototypeGameUI : MonoBehaviour
             return;
         }
 
+        if (PrototypeBossIntro.IsPlaying) return;
         PrototypeUITheme.BeginScaledGui();
         DrawHud();
         if (!IsGamePaused && !stats.IsDead) PrototypeCooldownBars.Draw(stats.gameObject);
@@ -525,6 +527,7 @@ public sealed class PrototypeGameUI : MonoBehaviour
         PrototypeStatusEffectType.Barkskin => "Barkskin",
         PrototypeStatusEffectType.Crippled => "Crippled",
         PrototypeStatusEffectType.Healing => "Healing",
+        PrototypeStatusEffectType.FollowupStrike => "Followup",
         _ => type.ToString()
     };
 
@@ -564,8 +567,8 @@ public sealed class PrototypeGameUI : MonoBehaviour
     private void DrawDeathScreen()
     {
         PrototypeUITheme.Fill(new Rect(0f, 0f, PrototypeUITheme.Width, PrototypeUITheme.Height), new Color(0.15f, 0f, 0f, 0.55f));
-        const float width = 420f;
-        const float height = 380f;
+        const float width = 460f;
+        const float height = 470f;
         var rect = new Rect((PrototypeUITheme.Width - width) * 0.5f, (PrototypeUITheme.Height - height) * 0.5f, width, height);
         PrototypeUITheme.DrawPanel(rect);
         PrototypeUITheme.DrawIcon(new Rect(rect.center.x - 32f, rect.y + 22f, 64f, 64f), PrototypeUITheme.Skull);
@@ -582,8 +585,9 @@ public sealed class PrototypeGameUI : MonoBehaviour
                 PrototypeLeaderboard.LastRunWasBest ? PrototypeUITheme.Gold : PrototypeUITheme.Muted, TextAnchor.MiddleCenter, true);
         }
 
-        if (PrototypeUITheme.Button(new Rect(rect.x + 50f, rect.y + 240f, width - 100f, 46f), "Retry  (R)")) RestartRun();
-        if (PrototypeUITheme.Button(new Rect(rect.x + 50f, rect.y + 298f, width - 100f, 46f), "Main Menu"))
+        PrototypeNameEntry.Draw(new Rect(rect.x + 40f, rect.y + 232f, width - 80f, 76f));
+        if (PrototypeUITheme.Button(new Rect(rect.x + 50f, rect.y + 330f, width - 100f, 46f), "Retry  (R)")) RestartRun();
+        if (PrototypeUITheme.Button(new Rect(rect.x + 50f, rect.y + 388f, width - 100f, 46f), "Main Menu"))
         {
             ResumeGame();
             SceneManager.LoadScene("MainMenu");
@@ -609,7 +613,7 @@ public sealed class PrototypeGameUI : MonoBehaviour
             return;
         }
         const float width = 340f;
-        const float height = 524f;
+        const float height = 586f;
         var x = (PrototypeUITheme.Width - width) * 0.5f;
         var y = (PrototypeUITheme.Height - height) * 0.5f;
         PrototypeUITheme.DrawPanel(new Rect(x, y, width, height));
@@ -624,7 +628,8 @@ public sealed class PrototypeGameUI : MonoBehaviour
         PrototypeSettingsUI.SoundSlider(x + 40f, y + 246f, width - 80f);
         PrototypeSettingsUI.ScreenShakeButton(new Rect(x + 40f, y + 316f, width - 80f, 48f));
         PrototypeSettingsUI.BattleTextButton(new Rect(x + 40f, y + 378f, width - 80f, 48f));
-        if (PrototypeUITheme.Button(new Rect(x + 40f, y + 440f, width - 80f, 48f), "Quit to Main Menu"))
+        PrototypeSettingsUI.GraphicsButton(new Rect(x + 40f, y + 440f, width - 80f, 48f));
+        if (PrototypeUITheme.Button(new Rect(x + 40f, y + 502f, width - 80f, 48f), "Quit to Main Menu"))
         {
             // Quitting keeps the run as a game in progress (a finished run is deleted instead).
             if (run != null) run.SaveRun();

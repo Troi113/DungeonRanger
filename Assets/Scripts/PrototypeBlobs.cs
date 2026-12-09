@@ -14,8 +14,8 @@ using UnityEngine;
 ///     only flammable things: fire on either side of a doorway sets its door alight.
 ///   Freezing: puts out fire in a cell (no frost source exists yet).
 ///   Electricity (after Shattered Pixel Dungeon's Electricity, from lightning traps): each charged
-///     cell loses 1 per tick; it does not drift like gas, but water conducts it into neighboring
-///     water cells. Anyone in it takes 1-2 damage per tick. Drawn as blue-white sparks.
+///     cell loses 1 per tick; it does not drift like gas, but it electrifies water next to it and
+///     floods the whole connected pool. Anyone in it takes 1-2 damage per tick. Drawn as blue-white sparks.
 /// </summary>
 public sealed class PrototypeBlobs : MonoBehaviour
 {
@@ -179,7 +179,10 @@ public sealed class PrototypeBlobs : MonoBehaviour
         }
     }
 
-    /// <summary>Electricity fades by 1 per tick and runs through water into neighboring water cells.</summary>
+    /// <summary>
+    /// Electricity fades by 1 per tick. Any charged cell electrifies the water next to it, and the
+    /// charge floods the whole connected body of water at the same strength.
+    /// </summary>
     private void EvolveElectricity()
     {
         var k = (int)Kind.Electricity;
@@ -192,21 +195,7 @@ public sealed class PrototypeBlobs : MonoBehaviour
         var c = cur[k];
         var o = off[k];
         System.Array.Copy(c, o, c.Length);
-        if (water != null)
-            for (var i = 0; i < c.Length; i++)
-            {
-                if (c[i] <= 1) continue;
-                var cell = new Vector2Int(i % Size, i / Size);
-                if (!water.HasWater(cell)) continue;
-                foreach (var step in Steps)
-                {
-                    var next = cell + step;
-                    if (!InGrid(next) || !open[Index(next)] || !water.HasWater(next)) continue;
-                    if (blockedEdges.Contains(PrototypeLevelGenerator.EdgeKey(cell, next))) continue;
-                    var n = Index(next);
-                    o[n] = Mathf.Max(o[n], c[i] - 1);
-                }
-            }
+        if (water != null) ConductThroughWater(c, o);
         volume[k] = 0;
         for (var i = 0; i < o.Length; i++)
         {
@@ -215,6 +204,42 @@ public sealed class PrototypeBlobs : MonoBehaviour
         }
         cur[k] = o;
         off[k] = c;
+    }
+
+    private readonly Queue<int> floodQueue = new();
+    private int[] floodStamp;
+    private int floodGeneration;
+
+    /// <summary>Breadth-first fill from every charged cell into adjacent water, then along the water.</summary>
+    private void ConductThroughWater(int[] c, int[] o)
+    {
+        floodStamp ??= new int[Size * Size];
+        for (var i = 0; i < c.Length; i++)
+        {
+            if (c[i] <= 1) continue;
+            floodGeneration++;
+            floodQueue.Clear();
+            floodQueue.Enqueue(i);
+            floodStamp[i] = floodGeneration;
+            var charge = c[i];
+            while (floodQueue.Count > 0)
+            {
+                var current = floodQueue.Dequeue();
+                var cell = new Vector2Int(current % Size, current / Size);
+                foreach (var step in Steps)
+                {
+                    var next = cell + step;
+                    if (!InGrid(next)) continue;
+                    var n = Index(next);
+                    if (floodStamp[n] == floodGeneration || !open[n] || !water.HasWater(next)) continue;
+                    if (blockedEdges.Contains(PrototypeLevelGenerator.EdgeKey(cell, next))) continue;
+                    floodStamp[n] = floodGeneration;
+                    if (o[n] >= charge) continue; // already as charged from another source
+                    o[n] = charge;
+                    floodQueue.Enqueue(n);
+                }
+            }
+        }
     }
 
     private static readonly Vector2Int[] Steps = { Vector2Int.right, Vector2Int.left, Vector2Int.up, Vector2Int.down };

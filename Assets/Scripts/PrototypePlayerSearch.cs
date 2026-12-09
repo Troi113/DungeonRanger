@@ -8,6 +8,7 @@ using UnityEngine;
 /// - Passive noticing: each time the ranger enters a new cell, each hidden trap within
 ///   `passiveDistanceCells` has an `awareness` chance to be noticed (Pixel Dungeon's starting
 ///   awareness is 0.1).
+/// - A deliberate search also marks visible mimic chests in range as suspicious (their lid twitches).
 /// Both only reach cells the ranger can currently see.
 /// </summary>
 [RequireComponent(typeof(PrototypePlayerMovement))]
@@ -58,7 +59,9 @@ public sealed class PrototypePlayerSearch : MonoBehaviour
         var cell = PrototypeLevelGenerator.WorldToGrid(transform.position);
         var found = PrototypeTrap.SearchAround(cell, searchDistanceCells, 1f, isVisible)
                     + PrototypeDoor.SearchAround(cell, searchDistanceCells, 1f, isVisible);
-        Show(found > 0 ? "You noticed something." : "You search but find nothing.");
+        var mimics = PrototypeMimicChest.SearchAround(cell, searchDistanceCells, isVisible);
+        if (mimics > 0) Show("Something about that chest seems off...");
+        else Show(found > 0 ? "You noticed something." : "You search but find nothing.");
     }
 
     private void Show(string text)

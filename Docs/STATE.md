@@ -125,21 +125,21 @@ Update this file at the end of each milestone.
 - `PrototypeTalents`: 1 point per level at levels 2–5 (4 points), each talent up to rank 2. Press **O** to open the talent screen (pauses; W/S choose, J spend, O/Esc close). A level-up notice says when a point is ready. Ranks are saved with the run.
 - Nature's Bounty: kills can drop a Berry (30%/50%, up to 2/4 per floor); eating a berry heals 2 and restores 25 hunger-seconds.
 - Survivalist's Intuition: unidentified gear in the pack identifies itself after 60 s carried (rank 1) or right after pickup (rank 2).
-- Followup Strike: after a bow hit, the next melee hit on that enemy within 4 s deals +1/+2 damage.
+- Followup Strike: a bow hit grants the Followup Strike buff (4 s, shown on the HUD; only one at a time, another bow hit refreshes it). The next K hit on any enemy spends it for +1/+2 damage.
 - Nature's Aid: eating or drinking grants Barkskin: +2 armor absorption for 5 s (rank 1) or +3 for 8 s (rank 2).
 
 ## Score, high scores, and settings
 
 - Score: 10 per Rat, 30 per Albino Rat, 500 for Goo, 100 for each new floor reached, and on victory 1000 plus a time bonus of max(0, 900 − seconds played). The run clock counts unpaused play time. Score, time, and deepest floor are saved with the run.
 - The HUD's right panel shows floor, score, and time.
-- `PrototypeLeaderboard` keeps the top 10 runs (score, deepest floor or Victory, time, date) in `leaderboard.json` in `Application.persistentDataPath`; a run is recorded when the ranger dies or wins. Main menu → Leaderboards lists them.
+- `PrototypeLeaderboard` keeps the top 10 runs (score, deepest floor or Victory, time, date) in `leaderboard.json` in `Application.persistentDataPath`; a run is recorded when the ranger dies or wins. The Game Over and victory screens have a name box (`PrototypeNameEntry`; Enter or Save, max 16 chars, prefilled with the last name used, saved in PlayerPrefs `leaderboard.lastName`; blank shows as "Ranger"). Runs outside the top 10 just say so. Main menu → Leaderboards lists Name, Score, Result, Time, Date. Editor: DungeonRanger > Debug > Preview Victory Screen (Play Mode) records a test run and opens the victory screen.
 - Ranger death (`PrototypeHeroDeath`): a shake, red sparks and a red screen flash, then slow motion (30% speed for 1.2 s real time) while the Ranger plays Death_A or Death_B and the camera pushes in; the game-over screen fades in after 1.8 s. Retry restores the camera.
 - Game-over screen: score, floor reached, time, "New high score!" or the best score, with Retry (or R) and Main Menu buttons. The victory screen also shows score and time.
 - `PrototypeSettings` saves master volume and fullscreen in PlayerPrefs and applies them at startup; main menu → Settings has a volume slider and a fullscreen toggle (fullscreen only applies in builds).
 
 ## Music
 
-- `PrototypeMusic` (created automatically, kept across scenes) plays `menu_theme` on the main menu, `dungeon` on floors 1–4, `boss_goo` on floor 5 while Goo's fight is on, and `victory` once on the ending screen, crossfading between them. Volume follows Settings.
+- `PrototypeMusic` (created automatically, kept across scenes) plays `menu_theme` on the main menu, `dungeon` on floors 1–4, `boss_goo` only once the ranger and Goo share a room (the fight seals), and `victory` once on the ending screen, crossfading between them. Volume follows Settings.
 - The tracks are original, orchestral-style pieces synthesized by `Tools/generate_music.py` (strings, harp/pizzicato, cello, timpani, brass, reverb) into `Assets/Audio/Resources/Music/`. To swap a song, replace the file with one of the same name (WAV, OGG, or MP3), or edit and rerun the script.
 
 ## 3D art (KayKit, CC0)
@@ -190,7 +190,7 @@ Current prototype movement speed is 8 Unity world units per second.
 
 Auto-targeting is intentionally deferred. Bow shots travel straight.
 
-Menus: the title screen has How to Play (`PrototypeHowToPlay`: controls and short notes on how the game works), Leaderboards and Settings. Settings (title screen) has Sound volume (all audio), Fullscreen and Screen Shake; the pause menu has How to Play (Esc or Back returns to the pause menu), Sound volume and Screen Shake (`PrototypeSettingsUI` draws the shared controls).
+Menus: the title screen has How to Play (`PrototypeHowToPlay`: controls and short notes on how the game works), Leaderboards and Settings. Settings (title screen) has Sound volume (all audio), Fullscreen, Screen Shake, Battle Text and Graphics (Low / Medium / High); the pause menu has How to Play (Esc or Back returns to the pause menu), Sound volume, Screen Shake, Battle Text and Graphics (`PrototypeSettingsUI` draws the shared controls).
 
 ## Touch-ups (feel and presentation)
 
@@ -249,7 +249,7 @@ Menus: the title screen has How to Play (`PrototypeHowToPlay`: controls and shor
 - Red threat glow (`PrototypeThreatGlow`): a soft additive red disc on the floor under every enemy (Goo included), pulsing, dimmer while asleep, hidden with the enemy in the fog.
 - Goo: body a little see-through (alpha 0.72), big glowing yellow eyes with slit pupils and angry brows, and a soft yellow eye light (`PrototypeGooFace`).
 - Gnolls (after PD's Gnoll scout): 8 health, 1-4 damage, armor 2, EXP 2 (to level 8), 20 points. Spawn by PD's sewer Bestiary limited to our mobs, rat:gnoll:crab weights floor 1 1:0:0, floor 2 1:1:0, floor 3 1:2:1, floor 4 1:2:3 (`PrototypeMobs.ForFloor`). Summoning traps use the same table. Primitive hyena-man model with a spear, 0.8 of the ranger's height, hit box 1.1 x 2 (`PrototypeGnollModel`) and a two-legged walk and spear jab (`PrototypeGnollMotion`). PD's 50% gold drop is skipped (no gold in this game).
-- Mimic (after PD's Mimic): on floors 1-4, a 35% chance (seeded) that one room holds a chest that is a mimic (`PrototypeMimicChest`): it looks like any chest but has no lock ("Space: Open the chest"). Opening it springs the mimic, awake and hunting, with a gold sparkle burst, a shake and a creak-snarl-snap sound (`PrototypeMimicReveal`, `PrototypeTrapSounds.PlayMimic`). Health (3 + floor) x 2, damage health/10..health/4, armor 1, EXP 2, 50 points; drops the random item it held. Model: the KayKit chest with fangs, tongue and glowing eyes (`PrototypeMimicModel`), hopping and chomping (`PrototypeMimicMotion`). PD's gold steal is skipped (no gold). Saved: `MimicSprung` per floor; a living mimic is saved with the summoned enemies (Mob "mimic").
+- Mimic (after PD's Mimic): on floors 1-4, a 35% chance (seeded) that one room holds a chest that is a mimic (`PrototypeMimicChest`): it is never in the same room as a real chest and looks and acts like a locked chest: without a key it will not open ("Locked: needs a key"); trying a key springs the mimic (the key is not used up), awake and hunting, with a gold sparkle burst, a shake and a creak-snarl-snap sound (`PrototypeMimicReveal`, `PrototypeTrapSounds.PlayMimic`). Health (3 + floor) x 2, damage health/10..health/4, armor 1, EXP 2, 50 points; drops the random item it held. Model: the KayKit chest with fangs, tongue and glowing eyes (`PrototypeMimicModel`), hopping and chomping (`PrototypeMimicMotion`). PD's gold steal is skipped (no gold). Saved: `MimicSprung` per floor; a living mimic is saved with the summoned enemies (Mob "mimic").
 - `PrototypeEnemy.Attacked` event (presentation hooks); `AttachExtraRenderers` now adds to the list instead of replacing it. `PrototypeModelPaint`: per-colour 1x1-texture materials so enemy tints don't wipe primitive model colours.
 - Trap sounds and the gas/electricity loops play at half the music volume (`PrototypeTrapSounds.TrapVolume`); trap screen effects are drawn at half strength (`PrototypeScreenEffects.opacity` 0.5).
 - Alarm traps wake every monster on the floor and send them to the trap (`PrototypeEnemy.InvestigateNoise`); they chase the ranger only once they see the ranger, otherwise they wander again after reaching the spot.
@@ -272,4 +272,16 @@ Menus: the title screen has How to Play (`PrototypeHowToPlay`: controls and shor
 
 - `PrototypeGooFx` (presentation only): shared slime materials and lobed puddle meshes, Goo's oozing drips (hidden with Goo under fog), slime spray while charging, and short-lived splats.
 - Slime puddles splat in, glisten with a dark soaked rim, and bubble; caustic globs wobble during the wind-up, have a glowing core, a point light and a dripping trail, and splat on impact; the charge telegraph is a dark lane with an ember fill that grows over the wind-up and marching chevrons. Gameplay values are unchanged.
+
+## Gameplay tweaks (compile-checked; Graphics setting checked in play mode)
+
+- Lightning trap electricity electrifies water next to it and floods the whole connected pool (`PrototypeBlobs.ConductThroughWater`).
+- Goo's fight (intro cutscene, seal, boss health bar, boss music) starts the moment the ranger and Goo meet: in the same room (any room, doorway included; Goo hunts the ranger across the floor) or within 3 cells (`bossMeetDistanceCells`).
+- Enemies hit by anything keep hunting the ranger for 10 s (`PrototypeEnemy.hitHuntSeconds`), even out of sight; a K hit still slows them briefly but they keep coming and attacking.
+- Mimics: deliberate search (hold Space) marks visible mimic chests in range as suspicious ("Something about that chest seems off..."); their lid then creaks open like a mouth once every 10 s. Not saved.
+- Gripped: the ranger cannot move, but WASD still turns them so they can shoot and swing (paralysis still blocks everything).
+- Graphics quality (`PrototypeSettings.Graphics`, PlayerPrefs): Low (70% render scale, no MSAA, 20 m shadows, 1 cascade, no HDR), Medium (90%, 2x MSAA, 35 m, 2 cascades), High (100%, 4x MSAA, 50 m, 4 cascades). Edits the active URP asset; in the editor its values are restored when play mode ends.
+- Wand of Poison: the glob still poisons what it hits, and now bursts into a toxic gas cloud the size of a toxic gas trap's (300 + 20 x floor) wherever it lands, on a creature or a wall.
+- Boss intro cutscene (`PrototypeBossIntro`, played in the editor): when the fight starts the game freezes (`IsGamePaused`, HUD hidden). Beat 1, cute: the camera floats in on Goo's face, pink wash, glow and sparkles, Goo bounces with big shiny eyes, blush and a little smile (`PrototypeGooFace.SetIntroFace`). A short grey freeze, then beat 2, scary: red flash and shake, the camera cuts in close, Goo stretches tall with slit eyes, steep brows, a fanged maw and a red glow, and a slanted ink banner slams in "BOSS / GOO / Adorable. Unstoppable. Mostly slime." (subtitle is `PrototypeDungeonRun.bossIntroSubtitle`). About 6.7 s; Space/Enter/Esc skips. The boss music waits for the scary beat; the seal notice and boss bar appear when play resumes. Camera override: `PrototypeCameraFollow.FocusBlend/FocusPosition/FocusLook`.
+- Editor-only test helper: DungeonRanger > Debug > Jump To Goo (Play Mode) descends to floor 5 and stands the ranger in Goo's room (`PrototypeDungeonRun.DebugJumpToGoo`, `#if UNITY_EDITOR`).
 

@@ -210,7 +210,7 @@ public sealed class PrototypeCombat : MonoBehaviour
             if (forward >= 0f && forward <= depth && Mathf.Abs(Vector3.Dot(offset, side)) <= halfWidth && HasClearMeleePath(offset, distance))
             {
                 if (enemy.TryEvade()) continue;
-                // Followup Strike talent: extra damage right after a bow hit on this enemy.
+                // Followup Strike talent buff: spent by the first enemy this swing hits.
                 var followup = GetComponent<PrototypeTalents>()?.TakeFollowupBonus(enemy) ?? 0;
                 enemy.TakeDamage(weapon.Damage + followup, true);
                 hits++;

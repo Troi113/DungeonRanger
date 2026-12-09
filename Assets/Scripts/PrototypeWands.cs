@@ -48,7 +48,7 @@ public static class PrototypeWands
     {
         Firebolt => "Shoots a ball of magical fire straight ahead. It burns the first creature it hits and sets the ground there alight.",
         Lightning => "Shoots a bolt of lightning straight ahead. It arcs between creatures standing close together, and hurts twice as much in water.",
-        Poison => "Shoots a glob of venom straight ahead. The creature it hits is poisoned and keeps taking damage for a while.",
+        Poison => "Shoots a glob of venom straight ahead. It poisons the creature it hits and bursts into a cloud of toxic gas wherever it lands. Keep your distance.",
         Flock => "Summons a flock of magical sheep where the bolt lands. They block the way until they fade.",
         _ => ""
     };

@@ -103,6 +103,9 @@ public sealed class PrototypePlayerMovement : MonoBehaviour
         input = Vector2.ClampMagnitude(input, 1f);
         if (held)
         {
+            // Gripped (not paralyzed): rooted in place, but WASD still turns the ranger so it can fight back.
+            if (!statusEffects.IsParalyzed && input.sqrMagnitude > 0.01f)
+                FacingDirection = new Vector3(input.x, 0f, input.y).normalized;
             input = Vector2.zero;
         }
 

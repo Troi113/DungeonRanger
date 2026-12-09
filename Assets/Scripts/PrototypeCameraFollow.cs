@@ -8,6 +8,11 @@ public sealed class PrototypeCameraFollow : MonoBehaviour
     public Transform Target { get; set; }
     public Vector3 Offset { get; set; } = new(0f, 9f, -8f);
 
+    /// <summary>Cutscene framing (boss intro): blend 0 follows the target, 1 sits at FocusPosition looking at FocusLook.</summary>
+    public static float FocusBlend { get; set; }
+    public static Vector3 FocusPosition { get; set; }
+    public static Vector3 FocusLook { get; set; }
+
     private static float shakeStrength;
     private static float shakeUntil;
     private static float shakeLength = 0.1f;
@@ -30,8 +35,15 @@ public sealed class PrototypeCameraFollow : MonoBehaviour
             return;
         }
 
-        transform.position = Target.position + Offset;
-        transform.LookAt(Target.position + Vector3.up * 0.5f);
+        var position = Target.position + Offset;
+        var look = Target.position + Vector3.up * 0.5f;
+        if (FocusBlend > 0f)
+        {
+            position = Vector3.Lerp(position, FocusPosition, FocusBlend);
+            look = Vector3.Lerp(look, FocusLook, FocusBlend);
+        }
+        transform.position = position;
+        transform.LookAt(look);
 
         var remaining = shakeUntil - Time.unscaledTime;
         if (remaining <= 0f) return;

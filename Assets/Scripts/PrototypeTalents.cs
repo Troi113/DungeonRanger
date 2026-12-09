@@ -6,8 +6,8 @@ using UnityEngine;
 /// thrown weapons). One talent point per level from level 2 to 5; each talent has 2 ranks.
 ///   Nature's Bounty         - kills can drop a berry: 30% / 50% chance, up to 2 / 4 per floor.
 ///   Survivalist's Intuition - unidentified gear identifies itself after 60 s carried / on pickup.
-///   Followup Strike         - after a bow hit, the next melee hit on that enemy within 4 s
-///                             deals +1 / +2 damage.
+///   Followup Strike         - a bow hit grants the Followup Strike buff (4 s, only one at a
+///                             time); the next melee (K) hit on any enemy spends it for +1 / +2.
 ///   Nature's Aid            - eating or drinking grants Barkskin: +2 armor for 5 s / +3 for 8 s.
 /// </summary>
 [RequireComponent(typeof(PrototypePlayerStats))]
@@ -28,8 +28,6 @@ public sealed class PrototypeTalents : MonoBehaviour
     private readonly Dictionary<PrototypeInventoryItem, float> carried = new();
     private PrototypePlayerStats stats;
     private PrototypeInventory inventory;
-    private PrototypeEnemy followupTarget;
-    private float followupUntil;
     private float nextIntuitionCheck;
     private int berriesThisFloor;
     private int berryFloor = -1;
@@ -64,7 +62,7 @@ public sealed class PrototypeTalents : MonoBehaviour
     {
         Talent.NaturesBounty => rank >= 2 ? "Kills drop a berry 50% of the time, up to 4 per floor." : "Kills drop a berry 30% of the time, up to 2 per floor. Berries heal 2 and ease hunger.",
         Talent.SurvivalistsIntuition => rank >= 2 ? "Unidentified gear is identified as soon as you pick it up." : "Unidentified gear identifies itself after you carry it for 60 seconds.",
-        Talent.FollowupStrike => rank >= 2 ? "After a bow hit, your next melee hit on that enemy within 4 s deals +2 damage." : "After a bow hit, your next melee hit on that enemy within 4 s deals +1 damage.",
+        Talent.FollowupStrike => rank >= 2 ? "A bow hit grants Followup Strike: your next melee hit within 4 s deals +2 damage." : "A bow hit grants Followup Strike: your next melee hit within 4 s deals +1 damage.",
         Talent.NaturesAid => rank >= 2 ? "Eating or drinking grants Barkskin: +3 armor for 8 seconds." : "Eating or drinking grants Barkskin: +2 armor for 5 seconds.",
         _ => ""
     };
@@ -82,19 +80,23 @@ public sealed class PrototypeTalents : MonoBehaviour
         PrototypeItemPickup.CreateForItem(floor, new Vector3(position.x, 0f, position.z), new PrototypeInventoryItem(PrototypeItemCatalog.Berry));
     }
 
-    /// <summary>Followup Strike: remember the enemy the bow just hit.</summary>
+    /// <summary>Followup Strike: a bow hit grants (or refreshes) the single Followup Strike buff.</summary>
     public void OnBowHit(PrototypeEnemy enemy)
     {
         if (Rank(Talent.FollowupStrike) == 0) return;
-        followupTarget = enemy;
-        followupUntil = Time.time + followupWindow;
+        var statuses = GetComponent<PrototypeStatusEffects>();
+        if (statuses == null) return;
+        // Only one can exist: another bow hit just refreshes it to the full window.
+        statuses.Apply(PrototypeStatusEffectType.FollowupStrike, followupWindow);
     }
 
-    /// <summary>Followup Strike: bonus melee damage against the marked enemy (used once).</summary>
+    /// <summary>Followup Strike: spends the buff on a melee hit and returns its bonus damage.</summary>
     public int TakeFollowupBonus(PrototypeEnemy enemy)
     {
-        if (enemy == null || enemy != followupTarget || Time.time > followupUntil) return 0;
-        followupTarget = null;
+        if (enemy == null) return 0;
+        var statuses = GetComponent<PrototypeStatusEffects>();
+        if (statuses == null || !statuses.Has(PrototypeStatusEffectType.FollowupStrike)) return 0;
+        statuses.Cure(PrototypeStatusEffectType.FollowupStrike);
         return Rank(Talent.FollowupStrike);
     }
 
