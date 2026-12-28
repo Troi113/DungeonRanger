@@ -5,8 +5,9 @@ Use the original Watabou Pixel Dungeon source as an architectural and gameplay r
 
 ## Planned game
 - Real-time WASD movement and combat.
-- One ranger class only.
-- Four procedural dungeon levels plus a fifth boss level.
+- Four hero classes (Hunter, Warrior, Mage, Rogue), each with two masteries unlocked by the floor 10 boss.
+- 26 floors in five regions of five (Sewers, Prison, Caves, Sunken City, Ember Halls); every fifth floor is a boss, floor 26 holds the Amulet.
+- Gold, and a merchant on the first floor of each region after the sewers (6, 11, 16, 21).
 - Procedural room-and-corridor dungeon inspired by Pixel Dungeon.
 - Separate boss arena or strongly constrained boss layout.
 - Original game identity, visuals, names, and content.
@@ -22,5 +23,5 @@ Respect the original Pixel Dungeon license and attribution requirements if any s
 1. Choose a hero class.
 2. Descend through the dungeon.
 3. Explore each floor for equipment, potions, scrolls, food, and keys.
-4. Defeat the boss at floor 5
-5. Boss drops the Amulet of Glory, win the game!
+4. Defeat the boss of each region (floors 5, 10, 15, 20, 25) to unseal the way down.
+5. Take the Amulet of Glory on floor 26, win the game!

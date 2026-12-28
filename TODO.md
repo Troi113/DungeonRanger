@@ -71,7 +71,7 @@ The goal is to make the game playable first, then improve visuals, content, bala
 - [ ] Decide whether bow attacks require line of sight.
 - [ ] Decide whether bow attacks use mouse aim, facing aim, or a future targeting mode.
 - [ ] Add a ranger-specific upgrade path.
-- [ ] Keep the first version to one class with no subclasses.
+- [x] Four classes with two masteries each (Hunter, Warrior, Mage, Rogue).
 
 ### Enemies
 
@@ -173,7 +173,7 @@ The goal is to make the game playable first, then improve visuals, content, bala
 - [ ] Add room painters for treasure rooms.
 - [ ] Add room painters for trap rooms.
 - [ ] Add room painters for healing or recovery rooms.
-- [ ] Add room painters for shops or optional reward rooms if time allows.
+- [x] Shop rooms on floors 6, 11, 16 and 21.
 - [ ] Add water patches.
 - [ ] Add grass or concealment patches.
 - [ ] Add decorations after the gameplay layout works.
@@ -411,7 +411,6 @@ The goal is to make the game playable first, then improve visuals, content, bala
 
 - [ ] Auto-targeting bow attacks.
 - [ ] Multiple hero classes.
-- [ ] Hero subclasses.
 - [ ] The original 26-floor progression.
 - [ ] Multiple bosses.
 - [ ] Large NPC quest systems.
@@ -432,3 +431,17 @@ The goal is to make the game playable first, then improve visuals, content, bala
 - Root cause of "enemies stop attacking after a K hit" was not pinned down; the 10 s hunt timer works around it.
 - Boss intro: Goo's cute face reads small under the pink wash from the high camera; a lower angle hits the sewer waterline. Tune `cuteDistance` / camera height if it should be closer.
 
+
+## 26-floor expansion follow-ups
+
+- [ ] Play a full run by hand with each class. Balance (enemy health and damage, gold, prices, mastery strength, score) is a first guess and untested.
+- [ ] Check keyboard selling, the mastery keys and walking over gold by hand (the automated run called these directly or skipped them).
+- [ ] The Warrior's ground slam (`PrototypeGroundSlamAttack`) searches the scene for enemies on each use (`FindObjectsByType`); use the run's enemy list instead.
+- [ ] Builds: materials made in code may lose shader variants, so new effects can look worse in a build than in the editor. The Submission builds predate this expansion.
+- [ ] All classes share the Ranger model with different headgear.
+
+## Class hierarchy follow-ups
+
+- [ ] Rings are still a data table (`PrototypeRings`), and trap sounds and screen effects still look up by trap type; move them into subclasses if they gain behaviour.
+- [ ] Attacks, wands, gas/fire blobs, alarm and summoning traps and the Challenge scroll also find enemies with `FindObjectsByType` when used; share the run's enemy list.
+- [ ] Water looks the same (green, lily pads) in every region; give each region its own water colour if wanted.

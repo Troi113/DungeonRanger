@@ -5,6 +5,7 @@ Priority: playable first. Primitive visuals; no polish/art/audio until the core 
 ## Rules
 - Use the Input System, never legacy `Input`.
 - C#, scripts under `Assets/Scripts/<subfolder>/`. Small, single-purpose scripts.
+- New enemies, bosses, items, traps, classes and attacks extend the base classes listed under "Code layout" in docs/STATE.md.
 - Keep gameplay logic separate from presentation and prototype setup.
 - Tunable values go in `[SerializeField]` fields.
 - Procedural generation uses seeded deterministic random.

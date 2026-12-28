@@ -5,7 +5,7 @@ using UnityEngine;
 /// <summary>
 /// DungeonRanger > Create Showcase Scene: makes Assets/Scenes/Showcase.unity with
 ///   1 Main Menu: the title screen, drawn in the Game view without pressing Play,
-///   Showcase: builds the sample rooms (characters, items, traps) in edit mode,
+///   Showcase: builds the sample rooms (characters, items, traps, wands, rings, bosses) in edit mode,
 /// plus a camera aimed at the rooms and a light. Running it again replaces the scene.
 /// The scene is not added to the build.
 /// </summary>
@@ -34,7 +34,7 @@ public static class ShowcaseSceneBuilder
         sun.transform.rotation = Quaternion.Euler(55f, -30f, 0f);
 
         new GameObject("1 Main Menu").AddComponent<PrototypeMainMenu>();
-        new GameObject("Showcase (Rooms 2-6)").AddComponent<PrototypeShowcase>();
+        new GameObject("Showcase (Rooms 2-7)").AddComponent<PrototypeShowcase>();
 
         EditorSceneManager.SaveScene(scene, ScenePath);
         SceneView.lastActiveSceneView?.LookAt(center, Quaternion.Euler(45f, 0f, 0f), 70f);

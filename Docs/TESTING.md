@@ -21,6 +21,13 @@ Check that touching rooms connect through a single door, corridors have doors at
 3. Confirm the player has a safe starting area.
 4. Confirm the layout is playable in real time.
 
+## Regions, shops and classes
+1. Start one new game per class; check J, the starting kit and the headgear.
+2. Use DungeonRanger > Debug to visit floors 5, 6, 10, 11, 15, 16, 20, 21, 25 and 26.
+3. Boss floors: the intro plays once the boss is visible, the stairs down are sealed until it dies.
+4. Shop floors: buy with Space, sell through the merchant, then save, continue and confirm sold wares stay sold.
+5. After floor 10, choose a mastery with O.
+
 ## Submission
 - Opening and closing UI work.
 - High score and settings persist.

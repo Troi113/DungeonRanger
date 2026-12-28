@@ -4,15 +4,35 @@ Update this file at the end of each milestone.
 
 ## Project
 - Unity project: `DungeonRanger` (Unity 6, URP)
-- Scripts: `Assets/Scripts/`
+- Scripts: `Assets/Scripts/`, sorted into folders (see "Code layout")
+
+## Code layout
+
+- Folders: Core, Dungeon (Dressing), Traps (Kinds), Enemies (Bosses, Models, Motion), Hero (Classes, Masteries, Look), Combat (Projectiles, SpecialAttacks), Items (Potions, Scrolls, Rings, Wands), Shop, UI, Effects, Audio, Showcase, Editor. `PrototypeFogOfWar.cs` stays at the top of `Assets/Scripts` (locked).
+- Shared behaviour lives in base classes; to add a kind, write a small subclass and list it in the lookup:
+
+| Base class (abstract unless noted) | Subclasses | Lookup |
+|---|---|---|
+| `PrototypeEnemy` (a plain enemy itself) | Ranged, Aggressive, Thief, LifeDrinker; `PrototypeBossEnemy` -> Goo, `PrototypeRegionBoss` -> Turnkey, OldRumble, BrassMagistrate, Unlit | `PrototypeEnemyFactory` |
+| `PrototypeBossMove` | Volley (Ring, Fan), Chain, Slam, Blink | each boss |
+| `PrototypeMobMotion` | Walk, Gnoll, Mimic; `PrototypeCrabMotionBase` -> two crabs | mob models |
+| `PrototypeCreatureModel` | 16 region enemies and bosses | `PrototypeRegionMobModels` |
+| `PrototypeProjectileBase` | arrow, enemy bolt, caustic glob, wand bolt | - |
+| `PrototypeMagicItem` | `PrototypeWand`, `PrototypePotion`, `PrototypeScroll` (Instant, Targeted) -> one class per item | `PrototypeWands`, `PrototypePotions`, `PrototypeScrolls` |
+| `PrototypeTrapKind` | `PrototypeBlobTrap` -> gas, fire, lightning; dart, gripping, alarm, summoning | `PrototypeTrapKind` |
+| `PrototypeHeroKind`, `PrototypeMastery` | four classes; eight masteries | `PrototypeHeroClasses` |
+| `PrototypeSpecialAttack` | `PrototypeShotAttack` -> arrow, arcane bolt, knife; ground slam | hero class |
+| `PrototypeHeadgear` | Helmet, WizardHat, Hood | hero class |
+
+- Saves store enum numbers and item/mob ids, and the order of the wand, potion and scroll lists drives seeded generation: add new entries at the end.
 
 ## Scenes
 - `Assets/Scenes/MainMenu.unity`: startup scene with Start Game and Exit Game.
 - `Assets/Scenes/SampleScene.unity`: main test scene
 - `Assets/Scenes/TrapsSleep.unity`: saved prototype scene (when present)
 - `Assets/Scenes/LevelTest.unity`: full-floor generator test (when present)
-- `Assets/Scenes/Showcase.unity` (made by DungeonRanger > Create Showcase Scene, not in the build): visible without pressing Play. `1 Main Menu` draws the title screen in the Game view (browsable; Start, Delete and Settings do nothing outside Play mode). `Showcase (Rooms 2-4)` (`PrototypeShowcase`; new scenes name it Rooms 2-6) builds five walled rooms with the game's floor, walls and models, each item labeled: 2 Characters (Ranger, Rat, Albino Rat, Goo), 3 Items (every weapon, armor, scroll, potion, food, berry, the grey, silver and gold keys, the locked chest, the gold chest and the Amulet), 4 Traps (all 8 types armed plus an inactive spent trap), 5 Wands (the four wands on plinths), 6 Rings (the six rings on plinths, labeled with kind and default gem). The rooms are rebuilt when the scene opens or scripts recompile and are never saved into the scene file. Untick `1 Main Menu` to see the rooms through the Game camera.
-- `Assets/Scenes/DungeonGameplay.unity`: playable five-floor prototype, generated at runtime.
+- `Assets/Scenes/Showcase.unity` (made by DungeonRanger > Create Showcase Scene, not in the build): visible without pressing Play. `1 Main Menu` draws the title screen in the Game view (browsable; Start, Delete and Settings do nothing outside Play mode). `Showcase (Rooms 2-4)` (`PrototypeShowcase`; new scenes name it Rooms 2-7) builds six walled rooms with the game's floor, walls and models, each item labeled: 2 Characters (Ranger, Rat, Albino Rat, Goo), 3 Items (every weapon, armor, scroll, potion, food, berry, the grey, silver and gold keys, the locked chest, the gold chest and the Amulet), 4 Traps (all 8 types armed plus an inactive spent trap), 5 Wands (the four wands on plinths), 6 Rings (the six rings on plinths, labeled with kind and default gem), 7 Bosses (every region boss after Goo, taken from `PrototypeRegions.All`). The rooms are rebuilt when the scene opens or scripts recompile and are never saved into the scene file. Untick `1 Main Menu` to see the rooms through the Game camera.
+- `Assets/Scenes/DungeonGameplay.unity`: playable 26-floor dungeon, generated at runtime (see "Regions, gold, shops and classes"; notes below about floors 1-5 describe the Sewers).
 
 ## DungeonGameplay prototype
 
@@ -26,6 +46,15 @@ Update this file at the end of each milestone.
 - Most enemies start asleep (`wanderingChance` 20% start awake and patrol). A sleeping enemy wakes only when the ranger comes within 2 cells in clear sight (`wakeDistanceCells`; not while invisible), when hit, by an alarm or Challenge, or when the ranger opens a door of its room (50% `alertChance` per opening; doors opened by thrown items or by enemies never alert). There is no timed waking (the wake director is no longer used in the dungeon). Awake enemies notice the ranger within eight cells in clear sight. Goo is awake from the start and hunts: it always paths to the ranger's cell unless the ranger is invisible. Enemies that notice the player chase, then search the last seen position if sight is lost.
 - Goo's attacks: contact damage (3 every 1 s, reach 4.2); a telegraphed charge every 10 s (1 s aim, up to 18 units at 4.5× speed) that deals 9–13 damage before armor with heavy shake and knockback; and a caustic glob every 5–9 s when it can see the ranger (0.8 s visible swelling, then a 13 u/s projectile stopped by walls) that slows the ranger to 50% and deals 1 damage per second for 3 s. Goo and the ranger never push each other's collision bodies, and a fall below the floor returns the ranger to the last safe spot.
 - The Goo drop, Space pickup with a full inventory, victory screen, and return to menu were checked in Play mode using a test helper to reach the boss. A complete run through all floors still needs playtesting. The victory scene is created at runtime rather than saved as a scene asset.
+
+## Regions, gold, shops and classes
+
+- Regions (`PrototypeRegions`): Sewers 1-5, Prison 6-10, Caves 11-15, Sunken City 16-20, Ember Halls 21-25, The Last Door 26 (no enemies, the Amulet). Each has its own tint, torches, decor (`PrototypeRegionDecor`) and enemies (`PrototypeRegionMobs`, `PrototypeRegionMobModels`). Bosses: Goo, The Turnkey, Old Rumble, Brass Magistrate, The Unlit. The four new ones run on `PrototypeRegionBoss` (chain pull, slam, bolt ring, fan, blink, summons). Stairs down stay sealed until the boss dies. Goo no longer drops the Amulet.
+- Only the current floor and its neighbours are loaded; others are stored and rebuilt when visited (`PrototypeDungeonRun`).
+- Gold (`PrototypeGold`, `PrototypeGoldPile`): walk over piles. Shops on floors 6, 11, 16, 21 (`PrototypeShop`): eight wares; Space buys, talking to the merchant opens the sell list. Prices in `PrototypeShopPrices`.
+- Classes (`PrototypeHeroClasses`, `PrototypeHero`): Hunter (bow), Warrior (ground slam), Mage (arcane bolt, Firebolt wand), Rogue (throwing knives, Ring of Shadows). J is the class attack. After the floor 10 boss, O offers one of two masteries. Restart keeps the class; saves from before classes load as Hunter.
+- Debug menu (Play mode): DungeonRanger > Debug > Next Floor, Jump To Floor, Go To Boss Or Shop On This Floor.
+- Checked with an automated Play-mode run (Dec 25, 2026): all 26 floors generate and descend, five boss intros and seals, buying, save/continue on floor 7, revisiting floors, mastery choice, victory. Not checked: a real run by hand, balance, builds.
 
 ## Runtime setup
 - `PrototypeBootstrap` generates the room, player, camera, and lighting at runtime.
@@ -222,7 +251,7 @@ Menus: the title screen has How to Play (`PrototypeHowToPlay`: controls and shor
 - Throwing no longer also fires an arrow: the J that confirms Throw is ignored by combat on the frame the inventory closes (`PrototypeGameUI.ResumedFrame`).
 - Potion of Healing heals gradually: a Healing buff restores the missing health over 5 turns, starting once play resumes; poison, gas and bleeding are still cured at once.
 - Floor tiles are all sized and levelled from the plain KayKit tile with a slight overlap, and the part-cell small grate is no longer used, so the floor reads as one even surface.
-- Sewer water on floors 1-4, generated like Pixel Dungeon (Patch.generate(0.45, 5), 0.60 on a 1-in-10 "water feeling" floor below floor 1) on plain floor only (stairs, doorways, traps and the chest stay dry); floor 5 keeps its own fill. Drawn as one merged see-through green surface with slow ripples. Standing in water puts out Burning at once and nothing ignites in water.
+- Water on every floor of the dungeon (`PrototypeSewerWater`; the Sewers' fill numbers are used everywhere, and a floor that comes out under 8% water is rolled again), generated like Pixel Dungeon (Patch.generate(0.45, 5), 0.60 on a 1-in-10 "water feeling" floor below floor 1) on plain floor only (stairs, doorways, traps and the chest stay dry); boss floors and the Amulet's floor use floor 5's lower fill (0.42). Drawn as one merged see-through green surface with slow ripples. Standing in water puts out Burning at once and nothing ignites in water.
 - Three save slots (`PrototypeSaveSystem.ActiveSlot`; slot 1 is the old `game_in_progress.json`, slots 2-3 are `game_in_progress_2/3.json`). Start > Games in Progress lists all three: click a saved slot to continue it, Delete it (with a confirm), or start a New Game in an empty slot. Death or victory deletes only that run's slot.
 - Stepping on (or throwing an item onto) a hidden trap also plays the reveal dust and fade-in.
 - Fog of war: in a room you see the whole room; everywhere you also see a 3-cell circle with line of sight, so corridors reveal only the next few cells. Drawn like Pixel Dungeon's FogOfWar (original code): a texture with one pixel per cell corner, clear only if all 4 cells around the corner are in view, 80% dark grey if all 4 were explored, 80% dark brown if all 4 are Magic-Mapped, else black; bilinear filtering gives soft edges. Each state is grown by one cell first because walls and doors sit on cell edges here. A full-screen overlay (`Resources/Shaders/FogOfWarOverlay.shader`) projects it onto the scene by world X/Z from the depth texture, so walls and rocks get their own cell's fog whatever their height. Enemies show only in cells in view; the stairs beam (render queue 4010) draws over the fog once its stairs are known. The camera background is black.
