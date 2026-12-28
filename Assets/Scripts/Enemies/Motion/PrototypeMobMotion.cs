@@ -26,6 +26,9 @@ public abstract class PrototypeMobMotion : MonoBehaviour
     /// <summary>False until the model's parts are set up.</summary>
     protected virtual bool IsReady => true;
 
+    /// <summary>True when the model must be laid flat on the floor before its death fall (it lifts or stretches while alive).</summary>
+    public virtual bool SettlesOnDeath => false;
+
     /// <summary>Poses and places the model; `speed` is in world units per second. Not called while paused.</summary>
     protected abstract void Animate(float speed, float deltaTime);
     protected virtual void OnBegin() { }

@@ -1,10 +1,10 @@
 using UnityEngine;
 
 /// <summary>
-/// A relentless hunter (Sewer Crab, Gloom Hound): sleeps and wakes like the rest, but once awake
+/// A relentless hunter (Sewer Crab, and the piranha in its pool): sleeps and wakes like the rest, but once awake
 /// sees farther, strikes faster, and keeps tracking the hero out of sight.
 /// </summary>
-public sealed class PrototypeAggressiveEnemy : PrototypeEnemy
+public class PrototypeAggressiveEnemy : PrototypeEnemy
 {
     [SerializeField] private float sightMultiplier = 1.5f;
     [SerializeField] private float fastAttackCooldown = 0.75f;

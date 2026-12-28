@@ -43,7 +43,7 @@ public sealed class PrototypeWandUser : MonoBehaviour
         if (hero == null) hero = GetComponent<PrototypeHero>();
         Recharge(Time.deltaTime * (hero != null ? hero.WandRechargeMultiplier : 1f));
         if (Keyboard.current == null || Time.frameCount == PrototypeGameUI.ResumedFrame) return;
-        if (statuses != null && statuses.IsParalyzed) return;
+        if (statuses != null && statuses.CannotAttack) return;
         if (Keyboard.current.lKey.wasPressedThisFrame && Time.time >= nextZapTime) Zap();
     }
 

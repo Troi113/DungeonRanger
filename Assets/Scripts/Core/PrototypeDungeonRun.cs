@@ -29,6 +29,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         public bool BossMet;
         public PrototypeGoldPile[] GeneratedGold = System.Array.Empty<PrototypeGoldPile>();
         public PrototypeShop Shop;
+        public PrototypeTomb Tomb;
     }
 
     // Rat models are drawn well beyond their hit box (2x the earlier 1.4x) so they read clearly from the camera.
@@ -42,9 +43,16 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
     private const float BossWaterFill = 0.42f;
     // Goo's body radius in world units (its model is much bigger).
 
-    [Tooltip("Chance that a generated rat is an albino rat (Pixel Dungeon uses 1 in 30).")]
-    [SerializeField, Range(0f, 1f)] private float albinoRatChance = 1f / 30f;
+    [Tooltip("Chance that a creature is its rare variant: albino rat, bandit, shielded brute... (Pixel Dungeon uses 1 in 30).")]
+    [SerializeField, Range(0f, 1f)] private float rareVariantChance = 1f / 30f;
     [SerializeField, Range(0f, 1f)] private float mimicChance = 0.35f;
+    [Header("Special finds (regular floors)")]
+    [SerializeField, Range(0f, 1f)] private float statueChance = 0.12f;
+    [SerializeField] private int statueFromFloor = 3;
+    [SerializeField, Range(0f, 1f)] private float piranhaChance = 0.2f;
+    [SerializeField] private int piranhaPoolCells = 8;
+    [SerializeField, Range(0f, 1f)] private float tombChance = 0.3f;
+    [SerializeField] private int tombFromFloor = 6;
     [Header("Gold")]
     [SerializeField] private int goldPilesMin = 2;
     [SerializeField] private int goldPilesMax = 4;
@@ -61,6 +69,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
     private GameObject floorRoot;
     private readonly Dictionary<int, FloorState> floors = new();
     private int runSeed;
+    private readonly PrototypeQuestLog quests = new();
     // Floors visited earlier but not in the scene right now: only the current floor and its
     // neighbours stay loaded, the rest wait here as save data and are rebuilt when entered again.
     private readonly Dictionary<int, PrototypeFloorSave> storedFloors = new();
@@ -176,6 +185,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         player.GetComponent<PrototypeScrolls>().Initialize(runSeed);
         player.GetComponent<PrototypePotions>()?.Initialize(runSeed);
         PrototypeRings.Initialize(runSeed);
+        quests.Initialize(this, runSeed);
         player.GetComponent<PrototypeHero>()?.LearnStartingItems();
         PrototypeKeys.Clear();
         Floor = 1;
@@ -220,6 +230,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         DeepestFloor = 1;
         PrototypeKeys.Clear();
         PrototypeRings.Initialize(runSeed);
+        quests.Initialize(this, runSeed);
         player.GetComponent<PrototypeHero>()?.LearnStartingItems();
         ClearFloors();
         EnterFloor(false);
@@ -275,6 +286,8 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         var experience = data.Experience > 0 ? (stats.Level <= data.MaxLevel ? data.Experience : 0) : data.Id switch
         {
             "goo" => 10,
+            // Split swarms, wraiths and what bosses call up teach nothing (they only have points).
+            _ when data.Points > 0 => 0,
             "gnoll" => stats.Level <= 8 ? 2 : 0,
             "crab" => stats.Level <= 9 ? 3 : 0,
             "mimic" => 2 + 2 * (Floor - 1) / 5,
@@ -474,12 +487,15 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
             var wanderRandom = new System.Random(seed + 78);
             foreach (var position in layout.EnemySpawns)
             {
-                // Pixel Dungeon's bestiary: rats, and gnolls from floor 2.
-                var data = PrototypeMobs.ForFloor(floorNumber, mobRandom, albinoRatChance);
+                var data = PrototypeBestiary.ForFloor(floorNumber, mobRandom, rareVariantChance);
                 var enemy = CreateEnemy(position, layout, seed + state.Enemies.Count, data);
-                if (wanderRandom.NextDouble() < wanderingChance) enemy.WakeUp();
+                if (wanderRandom.NextDouble() < wanderingChance && enemy.WakesByItself) enemy.WakeUp();
                 state.Enemies.Add(enemy);
             }
+            PlaceStatue(state, seed);
+            PlacePiranhas(state, seed);
+            PlaceTomb(state, seed);
+            PlaceQuestGiver(state, seed);
         }
         else if (PrototypeRegions.IsBossFloor(floorNumber)) CreateFloorBoss(state, region, seed);
         else
@@ -521,7 +537,6 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
     {
         var layout = state.Layout;
         var boss = (PrototypeBossEnemy)CreateEnemy(layout.ExitSpawn, layout, seed + 500, region.Boss);
-        boss.PrepareFight(SummonAround);
         var bossFloor = state.Root.transform;
         var number = state.Number;
         boss.Defeated += () =>
@@ -635,6 +650,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         data.KnownRings.AddRange(PrototypeRings.KnownIds());
         foreach (var pair in floors) data.Floors.Add(CaptureFloor(pair.Key, pair.Value));
         data.Floors.AddRange(storedFloors.Values);
+        data.Quests = quests.Save();
         PrototypeSaveSystem.Save(data);
     }
 
@@ -680,6 +696,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
                 Z = alive ? enemy.transform.position.z : 0f,
                 Awake = alive && enemy.IsAwake,
                 StolenGold = alive ? enemy.StolenGold : 0,
+                Carried = alive ? PrototypeItemSave.From(enemy.CarriedItem) : null,
                 Mob = enemy != null && enemy.TryGetComponent<PrototypeSummoned>(out var summoned) ? summoned.MobId : null
             });
         }
@@ -701,6 +718,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         save.ChestOpened = state.Chest != null && state.Chest.IsOpened;
         save.GoldChestOpened = state.GoldChest != null && state.GoldChest.IsOpened;
         save.MimicSprung = state.MimicSprung;
+        save.TombOpened = state.Tomb != null && state.Tomb.IsOpened;
         save.Keys = PrototypeKeys.Save(floorNumber);
         save.VisitedCells = EncodeCells(state.Fog.VisitedCells);
         save.MappedCells = EncodeCells(state.Fog.MappedCells);
@@ -729,6 +747,8 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         var potions = player.GetComponent<PrototypePotions>();
         potions?.Initialize(runSeed);
         if (data.KnownPotions != null) potions?.RestoreKnown(data.KnownPotions);
+        quests.Initialize(this, runSeed);
+        quests.Restore(data.Quests);
         PrototypeRings.Initialize(runSeed);
         PrototypeRings.RestoreKnown(data.KnownRings);
         player.GetComponent<PrototypeTalents>()?.RestoreRanks(data.TalentRanks);
@@ -797,6 +817,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
                 var summoned = CreateSummoned(state, new Vector3(enemySave.X, 0f, enemySave.Z), enemySave.Mob);
                 summoned.RestoreState(enemySave.Health, new Vector3(enemySave.X, 0f, enemySave.Z), enemySave.Awake);
                 summoned.RestoreStolenGold(enemySave.StolenGold);
+                summoned.CarriedItem = enemySave.Carried?.ToItem();
                 summonedEnemies.Add(summoned);
                 continue;
             }
@@ -805,6 +826,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
             if (enemySave.Alive)
             {
                 enemy.RestoreStolenGold(enemySave.StolenGold);
+                enemy.CarriedItem = enemySave.Carried?.ToItem() ?? enemy.CarriedItem;
                 enemy.RestoreState(enemySave.Health, new Vector3(enemySave.X, 0f, enemySave.Z), enemySave.Awake);
                 continue;
             }
@@ -842,6 +864,7 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
 
         if (saved.ChestOpened && state.Chest != null) state.Chest.RestoreOpened();
         if (saved.GoldChestOpened && state.GoldChest != null) state.GoldChest.RestoreOpened();
+        if (saved.TombOpened && state.Tomb != null) state.Tomb.RestoreOpened();
         if (saved.MimicSprung && state.MimicChest != null)
         {
             // The mimic itself (if alive) comes back with the summoned enemies; its loot drops from it.
@@ -931,14 +954,18 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         controller.enabled = true;
     }
 
+    /// <summary>A summoning trap went off: calls up some of the floor's own creatures. Returns how many appeared.</summary>
+    public int SummonAround(Vector3 center, int count) => SummonNear(null, center, count).Count;
+
     /// <summary>
-    /// A summoning trap went off at `center`: up to `count` creatures (rats, now and then an albino
-    /// rat) appear, awake, on free cells around it that can be walked to without crossing a wall
-    /// or closed door (nearest first, at most two steps away). Returns how many appeared.
+    /// Up to `count` creatures (`mobId`, or the floor's own when null) appear, awake, on free cells
+    /// around `center` that can be walked to without crossing a wall or closed door (nearest first,
+    /// at most two steps away).
     /// </summary>
-    public int SummonAround(Vector3 center, int count)
+    public List<PrototypeEnemy> SummonNear(string mobId, Vector3 center, int count)
     {
-        if (!floors.TryGetValue(Floor, out var state) || state.Layout == null || floorRoot == null) return 0;
+        var summoned = new List<PrototypeEnemy>();
+        if (!floors.TryGetValue(Floor, out var state) || state.Layout == null || floorRoot == null) return summoned;
         var walkable = new HashSet<Vector2Int>(state.Layout.WalkableCells);
         var start = PrototypeLevelGenerator.WorldToGrid(center);
         var taken = new HashSet<Vector2Int> { start };
@@ -973,14 +1000,119 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         var summonRandom = new System.Random(Random.Range(1, int.MaxValue));
         foreach (var cell in cells)
         {
-            // Pixel Dungeon's summoning trap calls up the floor's own creatures.
-            var data = PrototypeMobs.ForFloor(state.Number, summonRandom, albinoRatChance);
-            var enemy = CreateSummoned(state, PrototypeLevelGenerator.GridToWorld(cell, 0f), data.Id);
+            var id = mobId ?? PrototypeBestiary.ForFloor(state.Number, summonRandom, rareVariantChance).Id;
+            var enemy = CreateSummoned(state, PrototypeLevelGenerator.GridToWorld(cell, 0f), id);
             enemy.WakeUp();
             PrototypeSummonAppear.Play(enemy.gameObject, center);
             state.Enemies.Add(enemy);
+            summoned.Add(enemy);
         }
-        return cells.Count;
+        return summoned;
+    }
+
+    /// <summary>A quest's creature appears somewhere out of the hero's way on the current floor.</summary>
+    public void SummonFarAway(string mobId)
+    {
+        var cells = FarCells(1);
+        if (cells.Count == 0) return;
+        Current.Enemies.Add(CreateSummoned(Current, PrototypeLevelGenerator.GridToWorld(cells[0], 0f), mobId));
+    }
+
+    /// <summary>Lays quest items around the current floor, away from the hero.</summary>
+    public void PlaceFarAway(string itemId, int count)
+    {
+        foreach (var cell in FarCells(count))
+            PrototypeItemPickup.CreateForItem(CurrentFloorRoot, PrototypeLevelGenerator.GridToWorld(cell, 0f), new PrototypeInventoryItem(itemId));
+    }
+
+    /// <summary>Puts water creatures into the floor's biggest pool; false when no pool is big enough.</summary>
+    public bool SummonInWater(string mobId, int count)
+    {
+        if (Current?.Layout == null) return false;
+        var pools = PrototypeFloorCells.Pools(Current.Layout, piranhaPoolCells);
+        if (pools.Count == 0) return false;
+        pools.Sort((a, b) => b.Count.CompareTo(a.Count));
+        for (var i = 0; i < count; i++)
+        {
+            var cell = pools[0][Random.Range(0, pools[0].Count)];
+            Current.Enemies.Add(CreateSummoned(Current, PrototypeLevelGenerator.GridToWorld(cell, 0f), mobId));
+        }
+        return true;
+    }
+
+    /// <summary>Random free room cells: the farther half of them as seen from the hero.</summary>
+    private List<Vector2Int> FarCells(int count)
+    {
+        var chosen = new List<Vector2Int>();
+        if (Current?.Layout == null) return chosen;
+        var cells = PrototypeFloorCells.Free(Current.Layout, CurrentFloorRoot);
+        var hero = PrototypeLevelGenerator.WorldToGrid(player.transform.position);
+        cells.Sort((a, b) => (b - hero).sqrMagnitude.CompareTo((a - hero).sqrMagnitude));
+        var far = Mathf.Max(count, cells.Count / 2);
+        if (cells.Count > far) cells.RemoveRange(far, cells.Count - far);
+        while (chosen.Count < count && cells.Count > 0)
+        {
+            var pick = Random.Range(0, cells.Count);
+            chosen.Add(cells[pick]);
+            cells.RemoveAt(pick);
+        }
+        return chosen;
+    }
+
+    // Statues, piranhas, tombs and quest givers each use their own seeded random and come after
+    // everything else on the floor, so the rest stays as it was.
+
+    /// <summary>An animated statue holding a real weapon, still as stone until someone strikes it.</summary>
+    private void PlaceStatue(FloorState state, int seed)
+    {
+        var random = new System.Random(seed + 3131);
+        if (random.NextDouble() >= statueChance || state.Number < statueFromFloor) return;
+        if (!TryPickCell(state, random, out var cell)) return;
+        var statue = CreateEnemy(PrototypeLevelGenerator.GridToWorld(cell, 0f), state.Layout, seed + 3132, PrototypeMobs.ById("statue", state.Number));
+        statue.CarriedItem = PrototypeItemGenerator.RandomWeapon(random, state.Number);
+        statue.CarriedItem.IsCursed = false;
+        state.Enemies.Add(statue);
+    }
+
+    /// <summary>Piranhas in one of the bigger pools.</summary>
+    private void PlacePiranhas(FloorState state, int seed)
+    {
+        var random = new System.Random(seed + 3232);
+        if (random.NextDouble() >= piranhaChance || state.Number < 2) return;
+        var pools = PrototypeFloorCells.Pools(state.Layout, piranhaPoolCells);
+        if (pools.Count == 0) return;
+        var pool = pools[random.Next(pools.Count)];
+        var count = 1 + random.Next(2);
+        for (var i = 0; i < count; i++)
+            state.Enemies.Add(CreateEnemy(PrototypeLevelGenerator.GridToWorld(pool[random.Next(pool.Count)], 0f), state.Layout, seed + 3233 + i,
+                PrototypeMobs.ById("piranha", state.Number)));
+    }
+
+    private void PlaceTomb(FloorState state, int seed)
+    {
+        var random = new System.Random(seed + 3333);
+        if (random.NextDouble() >= tombChance || state.Number < tombFromFloor) return;
+        if (!TryPickCell(state, random, out var cell)) return;
+        state.Tomb = PrototypeTomb.Create(state.Root.transform, cell, PrototypeItemGenerator.RandomItem(random, state.Number), tomb =>
+        {
+            PrototypeItemPickup.CreateForItem(state.Root.transform, tomb.transform.position + Vector3.back * 1.7f, tomb.Loot);
+            SummonNear("wraith", tomb.transform.position, Random.Range(1, 3));
+            PrototypeGameUI.ShowNotice("The dead do not like to be disturbed!");
+        });
+    }
+
+    private void PlaceQuestGiver(FloorState state, int seed)
+    {
+        var quest = quests.GiverOn(state.Number);
+        if (quest != null && TryPickCell(state, new System.Random(seed + 3434), out var cell))
+            PrototypeQuestGiver.Create(state.Root.transform, cell, quest);
+    }
+
+    private static bool TryPickCell(FloorState state, System.Random random, out Vector2Int cell)
+    {
+        var cells = PrototypeFloorCells.Free(state.Layout, state.Root.transform);
+        cell = cells.Count > 0 ? cells[random.Next(cells.Count)] : default;
+        return cells.Count > 0;
     }
 
     private PrototypeEnemy CreateSummoned(FloorState state, Vector3 position, string mobId)
@@ -1101,12 +1233,15 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         if (useModel)
             enemy.UseModel(PrototypeMobModels.Create(data.ModelName, obj.transform, data.Scale.z * ModelLengthScale, -data.Scale.y * 0.5f));
         enemy.Initialize(player, walkableOverride ?? layout.WalkableCells, seed, layout.BlockedEdges);
+        enemy.SetSummoner(SummonNear);
         var killFloor = floorRoot.transform;
         enemy.Defeated += () =>
         {
             Score += KillPoints(data);
             GrantKillExperience(data);
             DropGold(enemy, data, killFloor);
+            DropLoot(enemy, data, killFloor);
+            quests.OnKill(data.Id, enemy.transform.position, killFloor, Floor);
             if (player != null) player.GetComponent<PrototypeHero>()?.OnKill();
             if (player != null) player.GetComponent<PrototypeTalents>()?.OnEnemyKilled(obj.transform.position, killFloor, Floor);
         };
@@ -1124,6 +1259,25 @@ public sealed class PrototypeDungeonRun : MonoBehaviour
         var amount = enemy.StolenGold;
         if (!enemy.IsBoss && Random.value < goldDropChance) amount += PrototypeGold.DropAmount(Floor);
         if (amount > 0) PrototypeGoldPile.Create(floor, enemy.transform.position, amount);
+    }
+
+    /// <summary>What it carried always falls; its own kind of loot sometimes does.</summary>
+    private void DropLoot(PrototypeEnemy enemy, PrototypeMobs.MobData data, Transform floor)
+    {
+        var at = enemy.transform.position;
+        at.y = 0f;
+        if (enemy.CarriedItem != null) PrototypeItemPickup.CreateForItem(floor, at, enemy.CarriedItem);
+        if (data.Loot == PrototypeMobs.MobLoot.None || Random.value >= data.LootChance) return;
+        var random = new System.Random(Random.Range(0, int.MaxValue));
+        PrototypeItemPickup.CreateForItem(floor, at + Vector3.right * 0.9f, data.Loot switch
+        {
+            PrototypeMobs.MobLoot.HealingPotion => new PrototypeInventoryItem(PrototypePotions.Healing),
+            PrototypeMobs.MobLoot.LiquidFlame => new PrototypeInventoryItem(PrototypePotions.LiquidFlame),
+            PrototypeMobs.MobLoot.RandomPotion => PrototypeItemGenerator.RandomPotion(random),
+            PrototypeMobs.MobLoot.RandomScroll => PrototypeItemGenerator.RandomScroll(random),
+            PrototypeMobs.MobLoot.RandomWeapon => PrototypeItemGenerator.RandomWeapon(random, Floor),
+            _ => new PrototypeInventoryItem(PrototypeItemGenerator.Food)
+        });
     }
 
     private static readonly Vector2Int[] StairDirections = { new(0, -1), new(1, 0), new(-1, 0), new(0, 1) };

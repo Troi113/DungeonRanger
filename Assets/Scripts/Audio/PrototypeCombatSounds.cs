@@ -82,10 +82,10 @@ public static class PrototypeCombatSounds
     {
         switch (mobId)
         {
-            case "rat": Play("rat", EnemyVolume, 0.25f, RatBite); break;
-            case "crab": Play("crab", EnemyVolume, 0.28f, CrabSnap); break;
-            case "goo": Play("goo", EnemyVolume, 0.5f, GooSquelch); break;
-            case "mimic": Play("mimic", EnemyVolume, 0.35f, MimicChomp); break;
+            case "rat" or "albino_rat" or "fetid_rat" or "bat" or "swarm" or "swarm_half" or "larva": Play("rat", EnemyVolume, 0.25f, RatBite); break;
+            case "crab" or "spinner" or "scorpio" or "acidic_scorpio" or "skeleton": Play("crab", EnemyVolume, 0.28f, CrabSnap); break;
+            case "goo" or "eye" or "yog" or "rotting_fist": Play("goo", EnemyVolume, 0.5f, GooSquelch); break;
+            case "mimic" or "piranha" or "golem" or "statue" or "dm300": Play("mimic", EnemyVolume, 0.35f, MimicChomp); break;
             default: Play("gnoll", EnemyVolume, 0.42f, GnollSnarl); break;
         }
     }

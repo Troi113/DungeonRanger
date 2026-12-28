@@ -1,5 +1,5 @@
-/// <summary>Drinks what it bites (Cave Bat): heals by the damage it deals.</summary>
-public sealed class PrototypeLifeDrinkerEnemy : PrototypeEnemy
+/// <summary>Vampire Bat: drinks what it bites, healing by the damage it deals.</summary>
+public sealed class PrototypeBatEnemy : PrototypeEnemy
 {
     protected override void OnHitLanded(int dealt) => Heal(dealt);
 }

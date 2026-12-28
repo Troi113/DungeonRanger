@@ -96,6 +96,7 @@ public static class PrototypeItemVisuals
         if (IsArmor(itemId)) return 1.2f;
         if (PrototypeWands.IsWand(itemId)) return 1.3f;
         if (PrototypeRings.IsRing(itemId)) return 0.7f;
+        if (PrototypeQuestItems.IsQuestItem(itemId)) return 0.8f;
         return itemId switch { "food" => 1f, "key" => 0.9f, "knife" => 1.1f, "spear" => 2.2f, _ => 1.5f };
     }
 
@@ -131,6 +132,7 @@ public static class PrototypeItemVisuals
     {
         if (PrototypeWands.IsWand(itemId)) return CreateProcedural(itemId, parent, size, centered, WandModelLength, PrototypeWandModel.Build);
         if (PrototypeRings.IsRing(itemId)) return CreateProcedural(itemId, parent, size, centered, RingModelLength, PrototypeRingModel.Build);
+        if (PrototypeQuestItems.IsQuestItem(itemId)) return CreateProcedural(itemId, parent, size, centered, QuestItemLength, PrototypeQuestItemModel.Build);
         var path = ModelPath(itemId);
         if (path == null) return null;
         var prefab = PrototypeKayKit.Prefab(path);
@@ -151,6 +153,7 @@ public static class PrototypeItemVisuals
     // Wand and ring models are built about this tall along +Y, resting on y = 0 (see PrototypeWandModel, PrototypeRingModel).
     private const float WandModelLength = 1.03f;
     private const float RingModelLength = 1.05f;
+    private const float QuestItemLength = 1f;
 
     /// <summary>A procedural model (wands, rings), sized and placed like the imported models.</summary>
     private static GameObject CreateProcedural(string itemId, Transform parent, float size, bool centered, float length,

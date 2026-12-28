@@ -303,16 +303,10 @@ public sealed class PrototypeBlobs : MonoBehaviour
             if (!InGrid(cell)) continue;
             var i = Index(cell);
             if (cur[(int)Kind.ParalyticGas][i] > 0) enemy.Paralyze(tickSeconds * 2f);
-            var damage = 0;
-            if (cur[(int)Kind.ToxicGas][i] > 0)
-            {
-                // Goo resists toxic gas (Pixel Dungeon), taking half.
-                damage += ToxicDamage(enemy.MaxHealth);
-                if (enemy.IsBoss) damage /= 2;
-            }
-            if (cur[(int)Kind.Fire][i] > 0) damage += 1;
-            if (cur[(int)Kind.Electricity][i] > 0) damage += Random.Range(1, 3);
-            if (damage > 0) enemy.TakeDamage(damage);
+            // Each creature decides what this does to it (bosses resist gas, fire elementals heal in flames...).
+            if (cur[(int)Kind.ToxicGas][i] > 0) enemy.TakeBlobDamage(Kind.ToxicGas, ToxicDamage(enemy.MaxHealth));
+            if (cur[(int)Kind.Fire][i] > 0) enemy.TakeBlobDamage(Kind.Fire, 1);
+            if (cur[(int)Kind.Electricity][i] > 0) enemy.TakeBlobDamage(Kind.Electricity, Random.Range(1, 3));
         }
     }
 

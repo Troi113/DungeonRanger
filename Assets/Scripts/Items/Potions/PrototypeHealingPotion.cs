@@ -11,7 +11,8 @@ public sealed class PrototypeHealingPotion : PrototypePotion
         var statuses = drinker.Statuses;
         if (statuses != null) statuses.Regenerate(stats.MaxHealth - stats.CurrentHealth, drinker.HealingTurns);
         else stats.HealFully();
-        statuses?.Cure(PrototypeStatusEffectType.Poisoned, PrototypeStatusEffectType.Toxic, PrototypeStatusEffectType.Bleeding);
+        statuses?.Cure(PrototypeStatusEffectType.Poisoned, PrototypeStatusEffectType.Toxic, PrototypeStatusEffectType.Bleeding,
+            PrototypeStatusEffectType.Weakened, PrototypeStatusEffectType.Blinded);
         return "Your wounds begin to heal.";
     }
 }

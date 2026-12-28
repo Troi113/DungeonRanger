@@ -6,8 +6,8 @@ using UnityEngine;
 /// Base class of every creature: health, sleeping and waking, sight, patrolling, chasing and a
 /// melee attack. On its own it is a plain melee mob (rat, gnoll, brute...). Subclasses change
 /// single steps through the protected virtual members below: PrototypeRangedEnemy,
-/// PrototypeAggressiveEnemy, PrototypeThiefEnemy, PrototypeLifeDrinkerEnemy and
-/// PrototypeBossEnemy. PrototypeEnemyFactory picks the class for a creature.
+/// PrototypeAggressiveEnemy, PrototypeBossEnemy and the creatures in Enemies/Mobs.
+/// PrototypeEnemyFactory picks the class for a creature.
 /// </summary>
 public class PrototypeEnemy : MonoBehaviour
 {
@@ -95,7 +95,7 @@ public class PrototypeEnemy : MonoBehaviour
     protected float ChaseSpeed => chaseSpeed;
     protected float AttackCooldown => attackCooldown;
     protected bool IsAttackReady => Time.time >= nextAttackTime;
-    protected int RollAttackDamage() => PrototypeMobs.RollDamage(minAttackDamage, maxAttackDamage);
+    protected virtual int RollAttackDamage() => PrototypeMobs.RollDamage(minAttackDamage, maxAttackDamage);
 
     protected void SetSpeeds(float patrol, float chase)
     {
@@ -107,7 +107,39 @@ public class PrototypeEnemy : MonoBehaviour
     protected void SetAttackCooldown(float seconds) => attackCooldown = seconds;
     protected void MultiplySightRange(float multiplier) => sightRangeCells = Mathf.RoundToInt(sightRangeCells * multiplier);
 
+    /// <summary>True while the hero is in sight and has not turned invisible (updated every frame it is awake).</summary>
+    protected bool SeesHero { get; private set; }
+    protected PrototypeStatusEffects HeroStatuses => playerStatuses;
+    protected bool HeroIsWithin(float cells)
+    {
+        if (player == null) return false;
+        var offset = player.transform.position - transform.position;
+        offset.y = 0f;
+        var reach = cells * PrototypeLevelGenerator.TileSize;
+        return offset.sqrMagnitude <= reach * reach;
+    }
+
+    private Func<string, Vector3, int, List<PrototypeEnemy>> summoner;
+
+    /// <summary>How this creature may call others onto its floor: (mob id or null for the floor's own, where, how many).</summary>
+    public void SetSummoner(Func<string, Vector3, int, List<PrototypeEnemy>> summon) => summoner = summon;
+
+    /// <summary>Calls creatures onto free cells around `center`; returns those that found room.</summary>
+    protected List<PrototypeEnemy> Summon(string mobId, Vector3 center, int count) =>
+        summoner != null && count > 0 ? summoner(mobId, center, count) : new List<PrototypeEnemy>();
+
     // ---------------- What subclasses can change ----------------
+
+    /// <summary>Runs from the hero instead of fighting.</summary>
+    protected virtual bool IsFleeing => false;
+    /// <summary>False for a creature rooted to its spot.</summary>
+    protected virtual bool CanMove => true;
+    /// <summary>False for a creature that sleeps through everything until it is struck.</summary>
+    public virtual bool WakesByItself => true;
+    /// <summary>Last say on incoming damage, before armor.</summary>
+    protected virtual int FilterDamage(int damage) => damage;
+    /// <summary>What gas, fire or electricity does to it: positive hurts, negative heals, 0 nothing.</summary>
+    protected virtual int DamageFrom(PrototypeBlobs.Kind kind, int damage) => damage;
 
     /// <summary>Always heads for the hero, seen or not (unless invisible).</summary>
     protected virtual bool AlwaysHunts => false;
@@ -125,12 +157,21 @@ public class PrototypeEnemy : MonoBehaviour
     /// <summary>A hit got through the hero's armor, after the usual status effect.</summary>
     protected virtual void OnHitLanded(int dealt) { }
     /// <summary>Took damage (may be dead already).</summary>
-    protected virtual void OnDamageTaken() { }
+    protected virtual void OnDamageTaken(int damage) { }
 
     private float paralyzedUntil;
+    protected bool IsParalyzed => Time.time < paralyzedUntil;
 
     /// <summary>Paralyzes the enemy (paralytic gas); refreshing extends it.</summary>
-    public void Paralyze(float seconds) => paralyzedUntil = Mathf.Max(paralyzedUntil, Time.time + seconds);
+    public virtual void Paralyze(float seconds) => paralyzedUntil = Mathf.Max(paralyzedUntil, Time.time + seconds);
+
+    /// <summary>Gas, fire or electricity touches it (blobs, firebolts).</summary>
+    public void TakeBlobDamage(PrototypeBlobs.Kind kind, int damage)
+    {
+        var amount = DamageFrom(kind, damage);
+        if (amount > 0) TakeDamage(amount);
+        else if (amount < 0) Heal(-amount);
+    }
 
     public bool IsWalkableCell(Vector2Int cell) => walkableLookup != null && walkableLookup.Contains(cell);
 
@@ -170,10 +211,14 @@ public class PrototypeEnemy : MonoBehaviour
     public string MobId => hasMobData ? mob.Id : "";
     /// <summary>Asleep, or awake without having noticed the hero (sneak attacks).</summary>
     public bool IsUnaware => !IsAwake || !noticedPlayer;
+    /// <summary>It sees the hero, or was hit moments ago and is still coming.</summary>
+    public bool IsFightingHero => IsAlive && IsAwake && noticedPlayer && (SeesHero || Time.time < huntUntil);
     /// <summary>Gold this enemy has stolen (dropped when it dies).</summary>
     public int StolenGold { get; private set; }
     public void RestoreStolenGold(int amount) => StolenGold = Mathf.Max(0, amount);
     protected void AddStolenGold(int amount) => StolenGold += amount;
+    /// <summary>An item it carries (stolen, or its own weapon); dropped when it dies.</summary>
+    public PrototypeInventoryItem CarriedItem { get; set; }
 
     protected virtual void Awake()
     {
@@ -185,7 +230,7 @@ public class PrototypeEnemy : MonoBehaviour
         gameObject.AddComponent<PrototypeHealthNumbers>();
     }
 
-    public void Initialize(
+    public virtual void Initialize(
         PrototypePlayerMovement targetPlayer,
         IReadOnlyList<Vector2Int> generatedWalkableCells,
         int randomSeed,
@@ -212,7 +257,7 @@ public class PrototypeEnemy : MonoBehaviour
 
         if (slowRemaining > 0f) slowRemaining = Mathf.Max(0f, slowRemaining - Time.deltaTime);
         // Paralytic gas: no moving, charging, or attacking.
-        if (Time.time < paralyzedUntil) return;
+        if (IsParalyzed) return;
         if (IsBusy) return;
 
         // Game over: the run has ended, but the dungeon goes on. Awake monsters lose interest and
@@ -232,10 +277,12 @@ public class PrototypeEnemy : MonoBehaviour
         if (playerStatuses == null) playerStatuses = player.GetComponent<PrototypeStatusEffects>();
         var invisible = playerStatuses != null && playerStatuses.Has(PrototypeStatusEffectType.Invisible);
 
+        SeesHero = false;
         // Asleep: only the ranger coming close (in clear sight) wakes it here; hits, alarms and
         // a door the ranger opens into its room wake it elsewhere.
         if (!IsAwake)
         {
+            if (!WakesByItself) return;
             var wakeWorld = wakeDistanceCells * PrototypeLevelGenerator.TileSize * notice;
             var planar = new Vector3(distanceToPlayer.x, 0f, distanceToPlayer.z);
             if (invisible || planar.sqrMagnitude > wakeWorld * wakeWorld || !HasClearSight(distanceToPlayer)) return;
@@ -246,6 +293,13 @@ public class PrototypeEnemy : MonoBehaviour
         }
 
         var canSeePlayer = !invisible && distanceToPlayer.sqrMagnitude <= sightRangeWorld * sightRangeWorld && HasClearSight(distanceToPlayer);
+        SeesHero = canSeePlayer;
+        if (IsFleeing)
+        {
+            Flee();
+            return;
+        }
+
         // Bosses hunt from the start: they always head for the ranger (unless invisible).
         if (AlwaysHunts && !invisible && !canSeePlayer)
         {
@@ -337,6 +391,8 @@ public class PrototypeEnemy : MonoBehaviour
         }
 
         WakeUp();
+        damage = FilterDamage(damage);
+        if (damage <= 0) return;
         if (defense > 0 && !ignoreArmor) damage = Mathf.Max(1, damage - UnityEngine.Random.Range(0, defense + 1));
         if (slowOnHit && CanBeSlowed && damage > 0) slowRemaining = hitSlowDuration;
         if (player != null)
@@ -350,7 +406,7 @@ public class PrototypeEnemy : MonoBehaviour
         hasTakenDamage = true;
         PrototypeGameLog.Add($"{DisplayName} takes {damage} damage ({health}/{maxHealth}).");
         Damaged?.Invoke();
-        OnDamageTaken();
+        OnDamageTaken(damage);
         if (health <= 0)
         {
             PrototypeGameLog.Add($"{DisplayName} is defeated!");
@@ -392,6 +448,9 @@ public class PrototypeEnemy : MonoBehaviour
         if (!IsAlive || amount <= 0) return;
         health = Mathf.Min(maxHealth, health + amount);
     }
+
+    /// <summary>Gives part of its health away (a swarm splitting).</summary>
+    protected void GiveHealth(int amount) => health = Mathf.Max(1, health - amount);
 
     /// <summary>Restores saved health, position, and wake state without triggering events.</summary>
     public void RestoreState(int savedHealth, Vector3 position, bool awake)
@@ -503,7 +562,7 @@ public class PrototypeEnemy : MonoBehaviour
     /// </summary>
     public void InvestigateNoise(Vector3 source)
     {
-        if (!IsAlive) return;
+        if (!IsAlive || (!IsAwake && !WakesByItself)) return;
         WakeUp();
         noticedPlayer = true;
         lastSeenPlayer = PrototypeLevelGenerator.WorldToGrid(source);
@@ -513,7 +572,7 @@ public class PrototypeEnemy : MonoBehaviour
 
     public void AlertTo(PrototypePlayerMovement target)
     {
-        if (!IsAlive || target == null) return;
+        if (!IsAlive || target == null || (!IsAwake && !WakesByItself)) return;
         player = target;
         WakeUp();
         noticedPlayer = true;
@@ -582,6 +641,50 @@ public class PrototypeEnemy : MonoBehaviour
         FollowPath(patrolSpeed);
     }
 
+    private const int FleeSteps = 9;
+
+    /// <summary>Runs along the walkable cells to whichever spot nearby is farthest from the hero.</summary>
+    private void Flee()
+    {
+        if (Time.time >= nextRepathTime || pathIndex >= path.Count)
+        {
+            var here = PrototypeLevelGenerator.WorldToGrid(transform.position);
+            var hero = PrototypeLevelGenerator.WorldToGrid(player.transform.position);
+            RebuildPath(here, FarthestFrom(hero, here));
+            nextRepathTime = Time.time + repathInterval * 2f;
+        }
+        FollowPath(chaseSpeed);
+    }
+
+    private Vector2Int FarthestFrom(Vector2Int hero, Vector2Int here)
+    {
+        var best = here;
+        var bestDistance = (here - hero).sqrMagnitude;
+        var frontier = new List<Vector2Int> { here };
+        var seen = new HashSet<Vector2Int> { here };
+        for (var step = 0; step < FleeSteps && frontier.Count > 0; step++)
+        {
+            var next = new List<Vector2Int>();
+            foreach (var cell in frontier)
+                foreach (var direction in Directions)
+                {
+                    var to = cell + direction;
+                    if (to == hero || !CanStep(cell, to) || !seen.Add(to)) continue;
+                    next.Add(to);
+                    var distance = (to - hero).sqrMagnitude;
+                    if (distance > bestDistance) { bestDistance = distance; best = to; }
+                }
+            frontier = next;
+        }
+        return best;
+    }
+
+    private static readonly Vector2Int[] Directions = { new(1, 0), new(-1, 0), new(0, 1), new(0, -1) };
+
+    private bool CanStep(Vector2Int from, Vector2Int to) =>
+        walkableLookup.Contains(to) && !blockedEdges.Contains(PrototypeLevelGenerator.EdgeKey(from, to)) &&
+        !PrototypeDoor.IsClosedEdge(from, to) && !PrototypeSheep.IsOccupied(to);
+
     private void ChoosePatrolTarget()
     {
         if (random == null || walkableCells == null || walkableCells.Count == 0)
@@ -595,7 +698,7 @@ public class PrototypeEnemy : MonoBehaviour
 
     private void FollowPath(float speed)
     {
-        if (pathIndex >= path.Count)
+        if (pathIndex >= path.Count || !CanMove)
         {
             return;
         }
@@ -634,14 +737,6 @@ public class PrototypeEnemy : MonoBehaviour
         frontier.Enqueue(start);
         cameFrom[start] = start;
 
-        var directions = new[]
-        {
-            new Vector2Int(1, 0),
-            new Vector2Int(-1, 0),
-            new Vector2Int(0, 1),
-            new Vector2Int(0, -1)
-        };
-
         while (frontier.Count > 0)
         {
             var current = frontier.Dequeue();
@@ -650,13 +745,10 @@ public class PrototypeEnemy : MonoBehaviour
                 break;
             }
 
-            foreach (var direction in directions)
+            foreach (var direction in Directions)
             {
                 var next = current + direction;
-                if (!walkableLookup.Contains(next) || cameFrom.ContainsKey(next) ||
-                    blockedEdges.Contains(PrototypeLevelGenerator.EdgeKey(current, next)) ||
-                    PrototypeDoor.IsClosedEdge(current, next) ||
-                    PrototypeSheep.IsOccupied(next))
+                if (cameFrom.ContainsKey(next) || !CanStep(current, next))
                 {
                     continue;
                 }

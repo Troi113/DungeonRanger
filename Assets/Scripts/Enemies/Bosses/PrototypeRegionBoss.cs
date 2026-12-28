@@ -1,11 +1,10 @@
-using System;
 using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
 /// Base of the bosses below the sewers: on top of the chase and melee it goes through a list of
-/// telegraphed moves (PrototypeBossMove), faster once it is under half health, and may call for
-/// help twice. Each boss is a subclass that says which moves it has and how many it calls.
+/// telegraphed moves (PrototypeBossMove), faster once it is under half health. Each boss is a
+/// subclass that says which moves it has and adds what only it can do.
 /// Every slam and bolt can be avoided by moving or tumbling.
 /// </summary>
 public abstract class PrototypeRegionBoss : PrototypeBossEnemy
@@ -18,14 +17,12 @@ public abstract class PrototypeRegionBoss : PrototypeBossEnemy
     [SerializeField, Range(0f, 1f)] private float boltDamageShare = 0.6f;
 
     private PrototypeBossMove[] moves;
-    private Func<Vector3, int, int> summon;
-    private int calls;
     private float nextMove = float.PositiveInfinity;
 
     /// <summary>The moves, in the order they are repeated.</summary>
     protected abstract PrototypeBossMove[] CreateMoves();
-    /// <summary>Creatures that answer each call for help (0 = fights alone).</summary>
-    protected virtual int SummonsPerCall => 0;
+    /// <summary>Below 1 for a boss that acts more often.</summary>
+    protected virtual float MovePace => 1f;
 
     // What a move may ask of its boss.
     public bool IsEnraged => CurrentHealth * 2 <= MaxHealth;
@@ -42,16 +39,30 @@ public abstract class PrototypeRegionBoss : PrototypeBossEnemy
         moves = CreateMoves();
     }
 
-    public override void PrepareFight(Func<Vector3, int, int> summonAround) => summon = summonAround;
+    /// <summary>True from the end of its intro on.</summary>
+    protected bool IsFighting => !float.IsPositiveInfinity(nextMove);
     public override void Engage() => nextMove = Time.time + firstMoveDelay;
 
-    /// <summary>Calls for help at two thirds and one third of its health.</summary>
-    protected override void OnDamageTaken()
+    /// <summary>Living creatures of this kind on the boss's floor (asked when it is hit or acts, not every frame).</summary>
+    protected List<PrototypeEnemy> Living(string mobId)
     {
-        if (SummonsPerCall <= 0 || calls >= 2 || !IsAlive) return;
-        if (CurrentHealth * 3 > MaxHealth * (2 - calls)) return;
-        calls++;
-        if (summon != null && summon(transform.position, SummonsPerCall) > 0) PrototypeGameUI.ShowNotice($"{DisplayName} calls for help!");
+        var found = new List<PrototypeEnemy>();
+        foreach (var enemy in transform.parent.GetComponentsInChildren<PrototypeEnemy>())
+            if (enemy.IsAlive && enemy.MobId == mobId) found.Add(enemy);
+        return found;
+    }
+
+    /// <summary>What the boss called up dies with it.</summary>
+    protected void Dismiss(string mobId)
+    {
+        foreach (var minion in Living(mobId)) minion.TakeDamage(minion.CurrentHealth * 4, false, true);
+    }
+
+    /// <summary>Raises creatures around the boss until `limit` of them live; false when there are enough already.</summary>
+    public bool CallUpTo(string mobId, int limit)
+    {
+        var missing = limit - Living(mobId).Count;
+        return missing > 0 && Summon(mobId, transform.position, missing).Count > 0;
     }
 
     protected override void Update()
@@ -63,7 +74,7 @@ public abstract class PrototypeRegionBoss : PrototypeBossEnemy
         var range = rangeCells * PrototypeLevelGenerator.TileSize;
         // Waits (without losing its turn) until the hero is close and in sight.
         if (offset.sqrMagnitude > range * range || !CanSeePlayer()) return;
-        nextMove = Time.time + moveInterval * (IsEnraged ? enragedIntervalMultiplier : 1f);
+        nextMove = Time.time + moveInterval * MovePace * (IsEnraged ? enragedIntervalMultiplier : 1f);
         var move = moves[MovesMade++ % moves.Length];
         PrototypeCombatSounds.EnemyAttack(MobId);
         move.Perform(this, offset, Mathf.Max(1, Mathf.RoundToInt(RollDamage() * boltDamageShare)));

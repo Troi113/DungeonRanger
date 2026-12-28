@@ -42,13 +42,13 @@ public static class PrototypeRegions
         new("Sewers", new Color(0.78f, 0.86f, 0.78f), new Color(1f, 0.62f, 0.3f), 0.08f, Decor.Sewer,
             PrototypeMobs.Goo, "Adorable. Unstoppable. Mostly slime."),
         new("Prison", new Color(0.72f, 0.76f, 0.9f), new Color(1f, 0.7f, 0.35f), 0.12f, Decor.Prison,
-            PrototypeRegionMobs.Turnkey, "He lost the keys. He kept the prisoners."),
+            PrototypeRegionMobs.Tengu, "Now you see him. Now you're poisoned."),
         new("Caves", new Color(0.82f, 0.66f, 0.5f), new Color(1f, 0.55f, 0.22f), 0.04f, Decor.Cave,
-            PrototypeRegionMobs.OldRumble, "The mountain woke up grumpy."),
+            PrototypeRegionMobs.Dm300, "Built to dig. Learned to hate."),
         new("Sunken City", new Color(0.95f, 0.86f, 0.66f), new Color(1f, 0.85f, 0.5f), 0.14f, Decor.City,
-            PrototypeRegionMobs.BrassMagistrate, "Court is in session. You are guilty."),
+            PrototypeRegionMobs.DwarfKing, "His subjects died for him. They still do."),
         new("Ember Halls", new Color(0.72f, 0.42f, 0.42f), new Color(1f, 0.32f, 0.16f), 0.16f, Decor.Hall,
-            PrototypeRegionMobs.Unlit, "It has been waiting in the dark for you.")
+            PrototypeRegionMobs.Yog, "Old god. Two fists. No manners.")
     };
 
     public static int RegionCount => Regions.Length;

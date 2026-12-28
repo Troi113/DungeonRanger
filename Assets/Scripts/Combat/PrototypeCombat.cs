@@ -47,9 +47,9 @@ public sealed class PrototypeCombat : MonoBehaviour
         var stats = GetComponent<PrototypePlayerStats>();
         if (stats != null && stats.IsDead) return;
 
-        // Paralyzed rangers cannot attack.
-        var paralyzed = GetComponent<PrototypeStatusEffects>();
-        if (paralyzed != null && paralyzed.IsParalyzed) return;
+        // Paralyzed or charmed heroes cannot attack.
+        var statuses = GetComponent<PrototypeStatusEffects>();
+        if (statuses != null && statuses.CannotAttack) return;
 
         if (Keyboard.current.jKey.wasPressedThisFrame && Time.time >= nextBowTime)
         {

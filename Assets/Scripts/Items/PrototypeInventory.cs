@@ -71,7 +71,7 @@ public sealed class PrototypeInventory : MonoBehaviour
             return true;
         }
 
-        if (PrototypeScrolls.IsScroll(item.ItemId) || PrototypePotions.IsPotion(item.ItemId))
+        if (PrototypeScrolls.IsScroll(item.ItemId) || PrototypePotions.IsPotion(item.ItemId) || PrototypeQuestItems.IsQuestItem(item.ItemId))
         {
             for (var index = EquipmentSlotCount; index < SlotCount; index++)
             {
@@ -252,6 +252,20 @@ public sealed class PrototypeInventory : MonoBehaviour
         }
 
         return false;
+    }
+
+    /// <summary>A thief's pick: one random thing from the backpack (never worn, never something that must stay).</summary>
+    public bool TryStealFromBackpack(out PrototypeInventoryItem stolen)
+    {
+        var chosen = -1;
+        var seen = 0;
+        for (var index = EquipmentSlotCount; index < SlotCount; index++)
+        {
+            if (slots[index] == null || !PrototypeItemCatalog.CanLeaveInventory(slots[index].ItemId) || PrototypeQuestItems.IsQuestItem(slots[index].ItemId)) continue;
+            if (UnityEngine.Random.Range(0, ++seen) == 0) chosen = index;
+        }
+        stolen = chosen >= 0 ? TakeOneAt(chosen) : null;
+        return stolen != null;
     }
 
     public bool TryConsume(string itemId)

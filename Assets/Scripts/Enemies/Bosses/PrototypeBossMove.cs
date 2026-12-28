@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>One telegraphed move of a region boss. Bosses combine these; each keeps its own numbers.</summary>
@@ -43,27 +44,27 @@ public sealed class PrototypeFanMove : PrototypeVolleyMove
     [SerializeField] private int extraWhenEnraged = 2;
     [SerializeField] private float degrees = 60f;
 
+    public PrototypeFanMove() { }
+    public PrototypeFanMove(int bolts, int extraWhenEnraged, float degrees)
+    {
+        this.bolts = bolts;
+        this.extraWhenEnraged = extraWhenEnraged;
+        this.degrees = degrees;
+    }
+
     protected override int CountFor(PrototypeRegionBoss boss) => boss.IsEnraged ? bolts + extraWhenEnraged : bolts;
     protected override float AngleOf(int index, int count) => Mathf.Lerp(-degrees * 0.5f, degrees * 0.5f, count > 1 ? index / (count - 1f) : 0.5f);
 }
 
-/// <summary>One heavy bolt that roots the hero for a moment.</summary>
-[Serializable]
-public sealed class PrototypeChainMove : PrototypeBossMove
-{
-    [SerializeField] private float rootSeconds = 1.4f;
-    [SerializeField] private float size = 0.7f;
-
-    public override void Perform(PrototypeRegionBoss boss, Vector3 toHero, int boltDamage) =>
-        PrototypeEnemyBolt.Fire(boss, boss.Hero, toHero, boltDamage, boss.BoltColor, rootSeconds, size);
-}
-
 /// <summary>Marks the ground under the hero, which erupts a moment later; enraged, three more circles around it.</summary>
 [Serializable]
-public sealed class PrototypeSlamMove : PrototypeBossMove
+public class PrototypeSlamMove : PrototypeBossMove
 {
     [SerializeField] private float radius = 2.6f;
     [SerializeField] private float delay = 0.95f;
+
+    /// <summary>Seconds a hero caught in it is stunned.</summary>
+    protected virtual float StunSeconds => 0f;
 
     public override void Perform(PrototypeRegionBoss boss, Vector3 toHero, int boltDamage)
     {
@@ -78,38 +79,65 @@ public sealed class PrototypeSlamMove : PrototypeBossMove
     }
 
     private void Mark(PrototypeRegionBoss boss, Vector3 center) =>
-        PrototypeBossSlam.Create(boss, boss.Hero, center, radius, delay, boss.RollDamage());
+        PrototypeBossSlam.Create(boss, boss.Hero, center, radius, delay, boss.RollDamage(), StunSeconds);
+}
+
+/// <summary>Rocks shaken loose from the ceiling: a slam that also stuns.</summary>
+[Serializable]
+public sealed class PrototypeRockfallMove : PrototypeSlamMove
+{
+    [SerializeField] private float stunSeconds = 1f;
+
+    protected override float StunSeconds => stunSeconds;
 }
 
 /// <summary>Vanishes and steps out of the dark a few cells from the hero.</summary>
 [Serializable]
-public sealed class PrototypeBlinkMove : PrototypeBossMove
+public class PrototypeBlinkMove : PrototypeBossMove
 {
     [SerializeField] private float nearestCells = 2f;
     [SerializeField] private float farthestCells = 4f;
 
     public override void Perform(PrototypeRegionBoss boss, Vector3 toHero, int boltDamage)
     {
-        var hero = PrototypeLevelGenerator.WorldToGrid(boss.Hero.transform.position);
-        var chosen = hero;
-        var seen = 0;
-        foreach (var cell in boss.ArenaCells)
-        {
-            var distance = (cell - hero).magnitude;
-            if (distance < nearestCells || distance > farthestCells || !IsInSight(boss, cell)) continue;
-            // Reservoir pick: every fitting cell is equally likely, without building a list.
-            if (UnityEngine.Random.Range(0, ++seen) == 0) chosen = cell;
-        }
-        if (seen == 0) return;
-        PrototypeGameFeel.Sparks(boss.transform.position, boss.BoltColor, 24);
-        boss.BlinkTo(PrototypeLevelGenerator.GridToWorld(chosen, 0f));
-        PrototypeGameFeel.Sparks(boss.transform.position, boss.BoltColor, 24);
+        if (PrototypeBlink.TryFindCell(boss.Hero.transform.position, boss.ArenaCells, nearestCells, farthestCells, out var cell))
+            PrototypeBlink.Move(boss, cell, boss.BoltColor);
     }
+}
 
-    private static bool IsInSight(PrototypeRegionBoss boss, Vector2Int cell)
+/// <summary>Tengu's jump: also leaves poisoned darts standing around the hero.</summary>
+[Serializable]
+public sealed class PrototypeSnareJumpMove : PrototypeBlinkMove
+{
+    [SerializeField] private int snares = 4;
+    [SerializeField] private float spreadCells = 3f;
+
+    public override void Perform(PrototypeRegionBoss boss, Vector3 toHero, int boltDamage)
     {
-        var from = boss.Hero.transform.position + Vector3.up;
-        var offset = PrototypeLevelGenerator.GridToWorld(cell, from.y) - from;
-        return !PrototypeSolids.Blocks(from, offset.normalized, offset.magnitude);
+        base.Perform(boss, toHero, boltDamage);
+        var used = new HashSet<Vector2Int>();
+        for (var i = 0; i < snares; i++)
+            if (PrototypeBlink.TryFindCell(boss.Hero.transform.position, boss.ArenaCells, 1f, spreadCells, out var cell) && used.Add(cell))
+                PrototypeDartSnare.Create(boss.transform.parent, cell);
+    }
+}
+
+/// <summary>Raises the dead around the boss: more of them the closer it is to defeat. With enough standing it slams instead.</summary>
+[Serializable]
+public sealed class PrototypeRaiseDeadMove : PrototypeBossMove
+{
+    [SerializeField] private int fewest = 1;
+    [SerializeField] private int moreWhenDying = 4;
+    [SerializeField] private PrototypeSlamMove otherwise = new();
+
+    public override void Perform(PrototypeRegionBoss boss, Vector3 toHero, int boltDamage)
+    {
+        var lost = 1f - (float)boss.CurrentHealth / boss.MaxHealth;
+        if (boss.CallUpTo(PrototypeRegionMobs.Undead.Id, fewest + Mathf.FloorToInt(lost * moreWhenDying)))
+        {
+            PrototypeGameFeel.Sparks(boss.transform.position + Vector3.up, boss.BoltColor, 30);
+            PrototypeGameUI.ShowNotice($"\"Rise, my subjects!\"");
+        }
+        else otherwise.Perform(boss, toHero, boltDamage);
     }
 }

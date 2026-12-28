@@ -34,6 +34,7 @@ public sealed class PrototypeItemPickup : PrototypeInteractable
         }
 
         PrototypeGameLog.Add($"You pick up {displayName}.");
+        PrototypeQuestLog.Current?.OnPickedUp(item.ItemId, player);
         gameObject.SetActive(false);
         Destroy(gameObject);
     }

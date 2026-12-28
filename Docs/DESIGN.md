@@ -8,9 +8,10 @@ Use the original Watabou Pixel Dungeon source as an architectural and gameplay r
 - Four hero classes (Hunter, Warrior, Mage, Rogue), each with two masteries unlocked by the floor 10 boss.
 - 26 floors in five regions of five (Sewers, Prison, Caves, Sunken City, Ember Halls); every fifth floor is a boss, floor 26 holds the Amulet.
 - Gold, and a merchant on the first floor of each region after the sewers (6, 11, 16, 21).
+- Enemies, bosses (Goo, Tengu, DM-300, King of Dwarves, Yog-Dzewa) and quest givers (sad ghost, wandmaker, blacksmith) after Pixel Dungeon.
 - Procedural room-and-corridor dungeon inspired by Pixel Dungeon.
 - Separate boss arena or strongly constrained boss layout.
-- Original game identity, visuals, names, and content.
+- Original game identity, visuals and texts.
 
 ## Priorities
 1. Playability first, with primitive visuals and simple systems.

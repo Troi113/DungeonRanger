@@ -40,9 +40,9 @@ public sealed class PrototypeMobDeath : MonoBehaviour
         {
             var child = transform.GetChild(i);
             if (!child.name.StartsWith("Model_") || child.GetComponent<PrototypeCrabAnimator>() != null) continue;
-            // The rat gait lifts, pitches and stretches the model; settle it flat on the floor first
+            // Some gaits lift, pitch and stretch the model; settle it flat on the floor first
             // so a rat killed mid-hop or mid-bite doesn't hang in the air.
-            if (child.GetComponent<PrototypeMobWalkMotion>() != null)
+            if (child.TryGetComponent<PrototypeMobMotion>(out var motion) && motion.SettlesOnDeath)
             {
                 var flat = child.forward;
                 flat.y = 0f;

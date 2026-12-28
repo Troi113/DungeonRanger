@@ -12,8 +12,9 @@ public sealed class PrototypeBossSlam : MonoBehaviour
     private float delay;
     private float age;
     private int damage;
+    private float stunSeconds;
 
-    public static void Create(PrototypeEnemy boss, PrototypePlayerMovement hero, Vector3 center, float radius, float delay, int damage)
+    public static void Create(PrototypeEnemy boss, PrototypePlayerMovement hero, Vector3 center, float radius, float delay, int damage, float stunSeconds = 0f)
     {
         var marker = new GameObject("Boss_Slam").AddComponent<PrototypeBossSlam>();
         marker.transform.SetParent(boss.transform.parent, false);
@@ -23,6 +24,7 @@ public sealed class PrototypeBossSlam : MonoBehaviour
         marker.radius = radius;
         marker.delay = Mathf.Max(0.1f, delay);
         marker.damage = damage;
+        marker.stunSeconds = stunSeconds;
         PrototypeModelPaint.Part(marker.transform, PrimitiveType.Cylinder, Vector3.zero, new Vector3(radius * 2f, 0.01f, radius * 2f), PrototypeGooFx.TelegraphLane);
         marker.fill = PrototypeModelPaint.Part(marker.transform, PrimitiveType.Cylinder, Vector3.up * 0.02f, new Vector3(0.01f, 0.01f, 0.01f), PrototypeGooFx.TelegraphFill);
     }
@@ -38,7 +40,11 @@ public sealed class PrototypeBossSlam : MonoBehaviour
 
         var offset = player.transform.position - transform.position;
         offset.y = 0f;
-        if (offset.sqrMagnitude <= radius * radius) owner.ResolveHit(damage);
+        if (offset.sqrMagnitude <= radius * radius)
+        {
+            owner.ResolveHit(damage);
+            if (stunSeconds > 0f) player.GetComponent<PrototypeStatusEffects>()?.Apply(PrototypeStatusEffectType.Paralyzed, stunSeconds);
+        }
         PrototypeGameFeel.Sparks(transform.position + Vector3.up * 0.4f, PrototypeGooFx.EmberColor, 26);
         PrototypeGameFeel.Shake(0.35f, 0.25f);
         PrototypeCombatSounds.Land();

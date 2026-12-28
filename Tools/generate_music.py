@@ -11,12 +11,18 @@ Voices: additive "string section" pads, Karplus-Strong plucks (harp / pizzicato)
 cello-like bass, timpani hits, and a small Schroeder reverb. Loops are seamless: each
 track's release/reverb tail is folded back onto its start.
 
-Run: python3 Tools/generate_music.py   (pure Python, takes a few minutes)
+Only victory.wav in the game still comes from this script: on Dec 8, 2026 the other three were
+replaced by songs the project owner supplied (Tools/MusicSource). So nothing runs by default; name
+the tracks to write, and they replace the files in the game.
+The dungeon's layers come from generate_atmosphere.py, which uses the instruments below.
+
+Run: python3 Tools/generate_music.py victory [menu_theme] [dungeon] [boss_goo]
 """
 import math
 import os
 import random
 import struct
+import sys
 import wave
 
 RATE = 22050
@@ -263,7 +269,8 @@ def victory():
 
 
 if __name__ == "__main__":
-    menu_theme()
-    dungeon()
-    boss_goo()
-    victory()
+    tracks = {"menu_theme": menu_theme, "dungeon": dungeon, "boss_goo": boss_goo, "victory": victory}
+    if len(sys.argv) < 2:
+        print("Name the tracks to write (replaces the game's files):", ", ".join(tracks))
+    for track_name in sys.argv[1:]:
+        tracks[track_name]()

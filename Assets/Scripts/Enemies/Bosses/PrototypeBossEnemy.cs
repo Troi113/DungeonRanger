@@ -1,4 +1,3 @@
-using System;
 using UnityEngine;
 
 /// <summary>What all bosses share: they are awake, hunt from the start, are never slowed, and never push the hero.</summary>
@@ -15,8 +14,8 @@ public abstract class PrototypeBossEnemy : PrototypeEnemy
         IgnoreHeroBody();
     }
 
-    /// <summary>`summonAround` calls creatures around a point (the run's summoning rules).</summary>
-    public virtual void PrepareFight(Func<Vector3, int, int> summonAround) { }
+    /// <summary>Bosses shrug off half of any gas.</summary>
+    protected override int DamageFrom(PrototypeBlobs.Kind kind, int damage) => kind == PrototypeBlobs.Kind.ToxicGas ? damage / 2 : damage;
 
     /// <summary>The boss intro is over: the fight has started.</summary>
     public virtual void Engage() { }

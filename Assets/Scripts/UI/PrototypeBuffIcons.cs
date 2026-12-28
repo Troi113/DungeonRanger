@@ -9,7 +9,7 @@ using UnityEngine;
 /// </summary>
 public static class PrototypeBuffIcons
 {
-    public enum Kind { Burning, Poisoned, Toxic, Paralyzed, Gripped, Bleeding, Oozed, Slowed, Invisible, Barkskin, Crippled, Healing, Hungry, Famished, Followup }
+    public enum Kind { Burning, Poisoned, Toxic, Paralyzed, Gripped, Bleeding, Oozed, Slowed, Invisible, Barkskin, Crippled, Healing, Hungry, Famished, Followup, Blinded, Weakened, Charmed }
 
     private const int Size = 16;
     private static readonly Dictionary<Kind, Texture2D> Cache = new();
@@ -28,6 +28,9 @@ public static class PrototypeBuffIcons
         PrototypeStatusEffectType.Barkskin => Kind.Barkskin,
         PrototypeStatusEffectType.Crippled => Kind.Crippled,
         PrototypeStatusEffectType.FollowupStrike => Kind.Followup,
+        PrototypeStatusEffectType.Blinded => Kind.Blinded,
+        PrototypeStatusEffectType.Weakened => Kind.Weakened,
+        PrototypeStatusEffectType.Charmed => Kind.Charmed,
         _ => Kind.Healing
     };
 
@@ -137,6 +140,21 @@ public static class PrototypeBuffIcons
                 main = new Color(1f, 0.7f, 0.25f); light = new Color(1f, 0.95f, 0.7f);
                 p = new[] { "##.......+++", "###.....+++.", ".###...+++..", "..###.+++...", "...###++....", "....#+#.....",
                             "....++##....", "...+++.##...", "..+++...##..", ".###.....##.", "###.......#.", "##.........." };
+                return;
+            case Kind.Blinded: // a struck-out eye
+                main = new Color(0.7f, 0.7f, 0.78f); light = new Color(0.9f, 0.25f, 0.2f);
+                p = new[] { "+...........", ".+..........", "..+.####....", "..#+....##..", ".#..+#...#..", "#...#+#...#.",
+                            "#...##+...#.", ".#...#.+.#..", "..##....+...", "....####.+..", "..........+.", "...........+" };
+                return;
+            case Kind.Weakened: // a broken sword
+                main = new Color(0.7f, 0.72f, 0.78f); light = new Color(0.75f, 0.5f, 0.25f);
+                p = new[] { ".........###", "........###.", ".......###..", "........#...", "............", "....#.......",
+                            "...###......", "+.###.......", "++##........", ".++.........", "+.++........", "...++......." };
+                return;
+            case Kind.Charmed: // a heart
+                main = new Color(1f, 0.35f, 0.55f); light = new Color(1f, 0.8f, 0.88f);
+                p = new[] { "............", "..###..###..", ".##########.", "##++########", "##+#########", "############",
+                            ".##########.", "..########..", "...######...", "....####....", ".....##.....", "............" };
                 return;
             case Kind.Hungry:
                 main = new Color(0.8f, 0.55f, 0.25f); light = new Color(1f, 0.8f, 0.5f);

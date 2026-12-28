@@ -97,6 +97,7 @@ public sealed class PrototypeScrolls : MonoBehaviour
         message = string.Empty;
         var scroll = inventory.GetSlot(scrollIndex);
         if (scroll == null || !IsScroll(scroll.ItemId)) { message = "No scroll selected."; return false; }
+        if (GetComponent<PrototypeStatusEffects>() is { } statuses && statuses.Has(PrototypeStatusEffectType.Blinded)) { message = "You cannot read while blinded."; return false; }
         switch (Of(scroll.ItemId))
         {
             case PrototypeTargetedScroll targeted:

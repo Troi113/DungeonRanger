@@ -11,6 +11,8 @@ public sealed class PrototypeMainMenu : MonoBehaviour
 {
     /// <summary>Gap between the title panel and the right edge, so the wallpaper art shows on the left.</summary>
     [SerializeField] private float mainPanelRightMargin = 80f;
+    [Tooltip("Space kept between the title logo and each side of the title panel.")]
+    [SerializeField] private float logoSideMargin = 34f;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void RegisterSceneHandler()
@@ -94,7 +96,7 @@ public sealed class PrototypeMainMenu : MonoBehaviour
 
     private void DrawMain()
     {
-        const float width = 420f;
+        const float width = 480f;
         const float height = 560f;
         // Right side of the screen (so the art shows); centered when the screen is too narrow.
         var restX = Mathf.Max(PrototypeUITheme.Width - width - mainPanelRightMargin, (PrototypeUITheme.Width - width) * 0.5f);
@@ -115,8 +117,8 @@ public sealed class PrototypeMainMenu : MonoBehaviour
         var wordmark = PrototypeUITheme.Logo("wordmark");
         if (wordmark != null)
         {
-            // Forged wordmark, overhanging the panel a little, breathing slightly.
-            var logoWidth = (width + 50f) * (1f + 0.012f * Mathf.Sin(Now * 1.3f));
+            // Forged wordmark inside the panel's iron frame, breathing slightly (never past logoSideMargin).
+            var logoWidth = (width - logoSideMargin * 2f) * (0.988f + 0.012f * Mathf.Sin(Now * 1.3f));
             var logoHeight = logoWidth * wordmark.height / wordmark.width;
             var oldColor = GUI.color;
             GUI.color = new Color(1f, 1f, 1f, intro);

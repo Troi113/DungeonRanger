@@ -430,7 +430,7 @@ public sealed class PrototypeDoor : MonoBehaviour
             var enemyPosition = enemy.transform.position;
             if (ownerRoomBounds.Contains(new Vector2(enemyPosition.x, enemyPosition.z)))
             {
-                enemy.WakeUp();
+                if (enemy.WakesByItself) enemy.WakeUp();
             }
         }
     }

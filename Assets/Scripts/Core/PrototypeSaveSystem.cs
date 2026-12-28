@@ -71,6 +71,8 @@ public sealed class PrototypeEnemySave
     public string Mob;
     /// <summary>Gold a thief is carrying.</summary>
     public int StolenGold;
+    /// <summary>What a thief took or a statue holds.</summary>
+    public PrototypeItemSave Carried;
 }
 
 /// <summary>A gold pile that was dropped (generated piles are only marked as taken).</summary>
@@ -109,6 +111,7 @@ public sealed class PrototypeFloorSave
     public List<int> TakenGold = new();
     public List<PrototypeGoldSave> LooseGold = new();
     public List<int> ShopSold = new();
+    public bool TombOpened;
     public bool AmuletPresent;
     public float AmuletX;
     public float AmuletZ;
@@ -144,6 +147,7 @@ public sealed class PrototypeSaveData
     public List<PrototypeItemSave> Inventory = new();
     public List<string> KnownScrolls = new();
     public List<PrototypeFloorSave> Floors = new();
+    public List<PrototypeQuestSave> Quests = new();
 
     public DateTime LastPlayedLocal =>
         DateTime.TryParse(LastPlayedUtc, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var time)

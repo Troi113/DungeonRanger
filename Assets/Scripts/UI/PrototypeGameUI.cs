@@ -61,7 +61,7 @@ public sealed class PrototypeGameUI : MonoBehaviour
     public static bool IsInventoryOpen { get; private set; }
     public static bool IsPauseMenuOpen { get; private set; }
     public static bool IsTalentsOpen { get; private set; }
-    public static bool IsGamePaused => IsInventoryOpen || IsPauseMenuOpen || IsTalentsOpen || PrototypeShopPanel.IsOpen || PrototypeBossIntro.IsPlaying;
+    public static bool IsGamePaused => IsInventoryOpen || IsPauseMenuOpen || IsTalentsOpen || PrototypeShopPanel.IsOpen || PrototypeDialogue.IsOpen || PrototypeBossIntro.IsPlaying;
     private int talentCursor;
 
     public void Initialize(GameObject player)
@@ -127,6 +127,7 @@ public sealed class PrototypeGameUI : MonoBehaviour
         // The boss intro owns the keyboard (Space/Enter/Esc skip it) and hides the HUD.
         if (Keyboard.current == null || PrototypeBossIntro.IsPlaying) return;
         if (PrototypeShopPanel.IsOpen) { PrototypeShopPanel.HandleInput(Keyboard.current); return; }
+        if (PrototypeDialogue.IsOpen) { PrototypeDialogue.HandleInput(Keyboard.current); return; }
         HandleCombatLogToggle(Keyboard.current);
 
         if (Keyboard.current.escapeKey.wasPressedThisFrame)
@@ -291,6 +292,7 @@ public sealed class PrototypeGameUI : MonoBehaviour
         }
 
         PrototypeShopPanel.Draw();
+        PrototypeDialogue.Draw();
 
         if (IsInventoryOpen)
         {
@@ -501,6 +503,13 @@ public sealed class PrototypeGameUI : MonoBehaviour
         var statuses = stats.GetComponent<PrototypeStatusEffects>();
         activeBuffs.Clear();
         statuses?.GetActive(activeBuffs);
+        // Blindness darkens the whole view from the edges in, under the rest of the HUD.
+        if (activeBuffs.Contains(PrototypeStatusEffectType.Blinded))
+        {
+            var view = new Rect(0f, 0f, PrototypeUITheme.Width, PrototypeUITheme.Height);
+            PrototypeUITheme.Fill(view, new Color(0f, 0f, 0f, 0.45f));
+            PrototypeUITheme.DrawVignette(view);
+        }
         var hungerState = hunger != null ? hunger.State : PrototypeHungerState.Satiated;
         var count = activeBuffs.Count + (hungerState != PrototypeHungerState.Satiated ? 1 : 0);
         if (count == 0) return y;
@@ -618,6 +627,7 @@ public sealed class PrototypeGameUI : MonoBehaviour
         IsPauseMenuOpen = false;
         IsTalentsOpen = false;
         PrototypeShopPanel.Close();
+        PrototypeDialogue.Close();
         ApplyPause();
         if (run != null) run.Restart();
         else SceneManager.LoadScene(SceneManager.GetActiveScene().name);
@@ -1000,6 +1010,7 @@ public sealed class PrototypeGameUI : MonoBehaviour
                 ? $"\nNeeds {required} Strength (you have {stats.EffectiveStrength}): " + (item.EquipmentSlot == PrototypeEquipmentSlot.Armor ? "slows you down." : "attacks slower.")
                 : $"\nNeeds {required} Strength." + (item.EquipmentSlot == PrototypeEquipmentSlot.Weapon && stats.EffectiveStrength > required ? " Extra Strength adds bonus damage." : "");
         }
+        else if (PrototypeQuestItems.IsQuestItem(item.ItemId)) info = PrototypeQuestItems.Description(item.ItemId);
         else if (item.ItemId == "food") info = "Restores hunger.";
         if (count == 0 && info == null) info = "No actions available.";
         PrototypeUITheme.Label(new Rect(x + 24f, y + 76f, width - 48f, 56f), info, 13, PrototypeUITheme.Parchment, TextAnchor.UpperLeft, false, true);
@@ -1034,6 +1045,7 @@ public sealed class PrototypeGameUI : MonoBehaviour
         IsPauseMenuOpen = false;
         IsTalentsOpen = false;
         PrototypeShopPanel.Close();
+        PrototypeDialogue.Close();
         Time.timeScale = 1f;
     }
 }

@@ -8,15 +8,18 @@ Update this file at the end of each milestone.
 
 ## Code layout
 
-- Folders: Core, Dungeon (Dressing), Traps (Kinds), Enemies (Bosses, Models, Motion), Hero (Classes, Masteries, Look), Combat (Projectiles, SpecialAttacks), Items (Potions, Scrolls, Rings, Wands), Shop, UI, Effects, Audio, Showcase, Editor. `PrototypeFogOfWar.cs` stays at the top of `Assets/Scripts` (locked).
+- Folders: Core, Dungeon (Dressing), Traps (Kinds), Enemies (Mobs, Bosses, Models, Motion), Hero (Classes, Masteries, Look), Combat (Projectiles, SpecialAttacks), NPCs (Quests), Items (Potions, Scrolls, Rings, Wands), Shop, UI, Effects, Audio, Showcase, Editor. `PrototypeFogOfWar.cs` stays at the top of `Assets/Scripts` (locked).
 - Shared behaviour lives in base classes; to add a kind, write a small subclass and list it in the lookup:
 
 | Base class (abstract unless noted) | Subclasses | Lookup |
 |---|---|---|
-| `PrototypeEnemy` (a plain enemy itself) | Ranged, Aggressive, Thief, LifeDrinker; `PrototypeBossEnemy` -> Goo, `PrototypeRegionBoss` -> Turnkey, OldRumble, BrassMagistrate, Unlit | `PrototypeEnemyFactory` |
-| `PrototypeBossMove` | Volley (Ring, Fan), Chain, Slam, Blink | each boss |
+| `PrototypeEnemy` (a plain enemy itself) | Aggressive, Ranged, `PrototypeCasterEnemy`, one class per special mob in `Enemies/Mobs`; `PrototypeBossEnemy` -> Goo, `PrototypeRegionBoss` -> Tengu, Dm300, DwarfKing, Yog | `PrototypeEnemyFactory` |
+| `PrototypeBossMove` | Volley (Ring, Fan), Chain, Slam -> Rockfall, Blink -> SnareJump, RaiseDead | each boss |
 | `PrototypeMobMotion` | Walk, Gnoll, Mimic; `PrototypeCrabMotionBase` -> two crabs | mob models |
-| `PrototypeCreatureModel` | 16 region enemies and bosses | `PrototypeRegionMobModels` |
+| `PrototypeFloorHazard` | web, dart snare | - |
+| `PrototypeNpc` | Merchant, `PrototypeQuestGiver` | - |
+| `PrototypeQuest` | Ghost, Wandmaker, Blacksmith | `PrototypeQuestLog` |
+| `PrototypeCreatureModel` | `PrototypeHumanoidModel` and 35 enemies, bosses and characters | `PrototypeRegionMobModels` |
 | `PrototypeProjectileBase` | arrow, enemy bolt, caustic glob, wand bolt | - |
 | `PrototypeMagicItem` | `PrototypeWand`, `PrototypePotion`, `PrototypeScroll` (Instant, Targeted) -> one class per item | `PrototypeWands`, `PrototypePotions`, `PrototypeScrolls` |
 | `PrototypeTrapKind` | `PrototypeBlobTrap` -> gas, fire, lightning; dart, gripping, alarm, summoning | `PrototypeTrapKind` |
@@ -31,7 +34,7 @@ Update this file at the end of each milestone.
 - `Assets/Scenes/SampleScene.unity`: main test scene
 - `Assets/Scenes/TrapsSleep.unity`: saved prototype scene (when present)
 - `Assets/Scenes/LevelTest.unity`: full-floor generator test (when present)
-- `Assets/Scenes/Showcase.unity` (made by DungeonRanger > Create Showcase Scene, not in the build): visible without pressing Play. `1 Main Menu` draws the title screen in the Game view (browsable; Start, Delete and Settings do nothing outside Play mode). `Showcase (Rooms 2-4)` (`PrototypeShowcase`; new scenes name it Rooms 2-7) builds six walled rooms with the game's floor, walls and models, each item labeled: 2 Characters (Ranger, Rat, Albino Rat, Goo), 3 Items (every weapon, armor, scroll, potion, food, berry, the grey, silver and gold keys, the locked chest, the gold chest and the Amulet), 4 Traps (all 8 types armed plus an inactive spent trap), 5 Wands (the four wands on plinths), 6 Rings (the six rings on plinths, labeled with kind and default gem), 7 Bosses (every region boss after Goo, taken from `PrototypeRegions.All`). The rooms are rebuilt when the scene opens or scripts recompile and are never saved into the scene file. Untick `1 Main Menu` to see the rooms through the Game camera.
+- `Assets/Scenes/Showcase.unity` (made by DungeonRanger > Create Showcase Scene, not in the build): visible without pressing Play. `1 Main Menu` draws the title screen in the Game view (browsable; Start, Delete and Settings do nothing outside Play mode). `Showcase (Rooms 2-4)` (`PrototypeShowcase`; new scenes name it Rooms 2-7) builds walled rooms with the game's floor, walls and models, each item labeled: 2 Characters (Ranger, Rat, Albino Rat, Goo), 3 Items (every weapon, armor, scroll, potion, food, berry, the grey, silver and gold keys, the locked chest, the gold chest and the Amulet), 4 Traps (all 8 types armed plus an inactive spent trap), 5 Wands (the four wands on plinths), 6 Rings (the six rings on plinths, labeled with kind and default gem), 7 Bosses (every region boss after Goo, taken from `PrototypeRegions.All`), 8 Merchant and Quest Givers, 9 Floors (`PrototypeShowcaseFloors`: a room per floor, 1-25, with the creatures that live there from `PrototypeBestiary.LivingOn`, one row per region behind the other rooms, bosses in the last column with their minions; plus a room for strays and quest creatures). The rooms are rebuilt when the scene opens or scripts recompile and are never saved into the scene file. Untick `1 Main Menu` to see the rooms through the Game camera.
 - `Assets/Scenes/DungeonGameplay.unity`: playable 26-floor dungeon, generated at runtime (see "Regions, gold, shops and classes"; notes below about floors 1-5 describe the Sewers).
 
 ## DungeonGameplay prototype
@@ -49,12 +52,18 @@ Update this file at the end of each milestone.
 
 ## Regions, gold, shops and classes
 
-- Regions (`PrototypeRegions`): Sewers 1-5, Prison 6-10, Caves 11-15, Sunken City 16-20, Ember Halls 21-25, The Last Door 26 (no enemies, the Amulet). Each has its own tint, torches, decor (`PrototypeRegionDecor`) and enemies (`PrototypeRegionMobs`, `PrototypeRegionMobModels`). Bosses: Goo, The Turnkey, Old Rumble, Brass Magistrate, The Unlit. The four new ones run on `PrototypeRegionBoss` (chain pull, slam, bolt ring, fan, blink, summons). Stairs down stay sealed until the boss dies. Goo no longer drops the Amulet.
+- Regions (`PrototypeRegions`): Sewers 1-5, Prison 6-10, Caves 11-15, Sunken City 16-20, Ember Halls 21-25, The Last Door 26 (no enemies, the Amulet). Each has its own tint, torches, decor (`PrototypeRegionDecor`) and enemies (`PrototypeRegionMobs`, `PrototypeRegionMobModels`). Bosses: Goo, Tengu, DM-300, King of Dwarves, Yog-Dzewa, the later four on `PrototypeRegionBoss`. Stairs down stay sealed until the boss dies. Goo no longer drops the Amulet.
 - Only the current floor and its neighbours are loaded; others are stored and rebuilt when visited (`PrototypeDungeonRun`).
 - Gold (`PrototypeGold`, `PrototypeGoldPile`): walk over piles. Shops on floors 6, 11, 16, 21 (`PrototypeShop`): eight wares; Space buys, talking to the merchant opens the sell list. Prices in `PrototypeShopPrices`.
 - Classes (`PrototypeHeroClasses`, `PrototypeHero`): Hunter (bow), Warrior (ground slam), Mage (arcane bolt, Firebolt wand), Rogue (throwing knives, Ring of Shadows). J is the class attack. After the floor 10 boss, O offers one of two masteries. Restart keeps the class; saves from before classes load as Hunter.
+- Bestiary (`PrototypeBestiary`: spawn weights per floor plus rare variants), after Pixel Dungeon: Prison skeleton (bursts), thief/bandit (steal and run; kill them to get it back), swarm (splits), shaman; Caves bat (drains), brute/shielded brute (enrage), spinner (poison, webs); City elemental (burns, fed by fire), warlock (weakens), monk/senior monk (disarm/stun), golem; Halls succubus (blinks, charms), evil eye (death ray through a line), scorpio/acidic scorpio (keep away, cripple/ooze). Anywhere: animated statues (sleep until hit, drop their weapon), piranhas in pools, wraiths from tombs (`PrototypeTomb`).
+- Boss fights: Tengu jumps about and leaves poison dart snares; DM-300 leaks toxic gas, shakes down rocks and repairs itself on sprung traps; the King of Dwarves raises undead dwarves; Yog-Dzewa stays put, is shielded while its rotting and burning fists live, and calls larvae.
+- Quests (`NPCs/Quests`, one giver each per run, saved): the sad ghost (floors 2-4: rose, fetid rat or curse; weapon or armor), the old wandmaker (7-9: corpse dust, rotberry or phantom fish; one of two wands), the troll blacksmith (12-14: dark gold or a bat's fang; merges two of the same item).
+- Creature models are built in code (`PrototypeMeshBuilder`, `PrototypeCreatureRig`) at 4-8 thousand triangles, bosses 9-16 thousand. Regular enemies are 2-4 units tall (the ranger is about 5), bosses 6.5-8. `PrototypeCreatureMotion` moves joints by their names.
+- New hero effects: Blinded (dark view, no scrolls), Weakened (less strength), Charmed (cannot attack).
 - Debug menu (Play mode): DungeonRanger > Debug > Next Floor, Jump To Floor, Go To Boss Or Shop On This Floor.
 - Checked with an automated Play-mode run (Dec 25, 2026): all 26 floors generate and descend, five boss intros and seals, buying, save/continue on floor 7, revisiting floors, mastery choice, victory. Not checked: a real run by hand, balance, builds.
+- Checked with an automated Play-mode run (Dec 27, 2026) in a copy of the project: 156 generated floors, every enemy's attack, effect and death, all five boss fights, all eight quest variants with a save and load in the middle, tombs, and enemies carrying items across a save. Not checked: playing by hand, balance, builds.
 
 ## Runtime setup
 - `PrototypeBootstrap` generates the room, player, camera, and lighting at runtime.
@@ -168,8 +177,9 @@ Update this file at the end of each milestone.
 
 ## Music
 
-- `PrototypeMusic` (created automatically, kept across scenes) plays `menu_theme` on the main menu, `dungeon` on floors 1–4, `boss_goo` only once the ranger and Goo share a room (the fight seals), and `victory` once on the ending screen, crossfading between them. Volume follows Settings.
-- The tracks are original, orchestral-style pieces synthesized by `Tools/generate_music.py` (strings, harp/pizzicato, cello, timpani, brass, reverb) into `Assets/Audio/Resources/Music/`. To swap a song, replace the file with one of the same name (WAV, OGG, or MP3), or edit and rerun the script.
+- `PrototypeMusic` (created automatically, kept across scenes) plays `menu_theme` on the main menu, `dungeon_calm` on every floor, `boss_goo` once a boss fight seals, and `victory` once on the ending screen, crossfading between them (`PrototypeMusicDeck`). Volume follows Settings.
+- Dungeon intensity (`PrototypeCombatIntensity`): `dungeon_battle` runs silently in step with `dungeon_calm` and fades in (1.5 s) while more than 3 enemies fight the hero at once (`PrototypeEnemy.IsFightingHero`: sees the hero or was just hit). It holds 4 s after the fight thins out, then fades over 6 s. The two files must keep the same length and tempo.
+- `dungeon_calm` (56 BPM drone, pads, draught, drips) and `dungeon_battle` (the same chords at 112 BPM with drums) are written by `Tools/generate_atmosphere.py`; `victory` by `Tools/generate_music.py`. `menu_theme`, `boss_goo` and `dungeon` (no longer played) are songs supplied by the project owner; the originals are in `Tools/MusicSource/`. To swap a song, replace the file with one of the same name (WAV, OGG or MP3).
 
 ## 3D art (KayKit, CC0)
 

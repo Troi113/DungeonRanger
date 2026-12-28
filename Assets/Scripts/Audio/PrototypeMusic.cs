@@ -2,8 +2,9 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Background music that follows the game: menu theme wherever the main menu shows, dungeon ambience on
-/// floors 1-4, the Goo battle theme once the ranger enters Goo's room, and the victory fanfare on the ending screen.
+/// Background music that follows the game: menu theme wherever the main menu shows, a calm
+/// atmosphere in the dungeon with a battle layer that rises over it while more than a few enemies
+/// fight the ranger (PrototypeCombatIntensity), the boss theme once a boss fight seals, and the victory fanfare on the ending screen.
 /// Tracks load from Resources/Music (Assets/Audio/Resources/Music); replace a WAV/OGG/MP3
 /// with the same name to swap a song. Crossfades between tracks; overall volume follows
 /// Settings (AudioListener.volume). Created automatically and kept across scenes.
@@ -11,17 +12,22 @@ using UnityEngine.SceneManagement;
 public sealed class PrototypeMusic : MonoBehaviour
 {
     public const string MenuTrack = "menu_theme";
-    public const string DungeonTrack = "dungeon";
+    public const string DungeonTrack = "dungeon_calm";
+    /// <summary>Same length and tempo as the dungeon track (Tools/generate_atmosphere.py writes both).</summary>
+    public const string DungeonBattleLayer = "dungeon_battle";
     public const string BossTrack = "boss_goo";
     public const string VictoryTrack = "victory";
 
     [SerializeField, Range(0f, 1f)] private float musicVolume = 0.55f;
     [SerializeField] private float fadeSeconds = 1.5f;
-    [SerializeField] private float checkInterval = 0.5f;
+    [SerializeField] private float checkInterval = 0.25f;
+    [Tooltip("How loud the calm atmosphere stays under the battle layer.")]
+    [SerializeField, Range(0f, 1f)] private float calmUnderBattle = 0.6f;
+    [SerializeField] private PrototypeCombatIntensity intensity = new();
 
     private static PrototypeMusic instance;
-    private AudioSource current;
-    private AudioSource previous;
+    private PrototypeMusicDeck current;
+    private PrototypeMusicDeck previous;
     private string currentTrack;
     private float fade = 1f;
     private float nextCheck;
@@ -40,18 +46,9 @@ public sealed class PrototypeMusic : MonoBehaviour
 
     private void Awake()
     {
-        current = NewSource();
-        previous = NewSource();
-        SceneManager.activeSceneChanged += (_, _) => { run = null; menu = null; menuLooked = false; nextCheck = 0f; };
-    }
-
-    private AudioSource NewSource()
-    {
-        var source = gameObject.AddComponent<AudioSource>();
-        source.playOnAwake = false;
-        source.spatialBlend = 0f;
-        source.volume = 0f;
-        return source;
+        current = new PrototypeMusicDeck(gameObject);
+        previous = new PrototypeMusicDeck(gameObject);
+        SceneManager.activeSceneChanged += (_, _) => { run = null; menu = null; menuLooked = false; nextCheck = 0f; intensity.Reset(); };
     }
 
     private void Update()
@@ -62,12 +59,15 @@ public sealed class PrototypeMusic : MonoBehaviour
             nextCheck = Time.unscaledTime + checkInterval;
             var wanted = WantedTrack();
             if (wanted != currentTrack) Play(wanted);
+            intensity.Observe(run != null ? run.CurrentEnemies : null);
+            current.KeepInStep();
         }
 
         if (fade < 1f) fade = Mathf.Min(1f, fade + Time.unscaledDeltaTime / Mathf.Max(0.01f, fadeSeconds));
-        current.volume = musicVolume * fade;
-        previous.volume = musicVolume * (1f - fade);
-        if (fade >= 1f && previous.isPlaying) previous.Stop();
+        intensity.Tick(Time.unscaledDeltaTime);
+        current.SetVolume(musicVolume * fade, intensity.Value, calmUnderBattle);
+        previous.SetVolume(musicVolume * (1f - fade), intensity.Value, calmUnderBattle);
+        if (fade >= 1f && previous.IsPlaying) previous.Stop();
     }
 
     private string WantedTrack()
@@ -97,10 +97,8 @@ public sealed class PrototypeMusic : MonoBehaviour
         }
 
         (previous, current) = (current, previous);
-        current.clip = clip;
-        current.loop = trackName != VictoryTrack;
-        current.volume = 0f;
-        current.Play();
+        var layer = trackName == DungeonTrack ? Resources.Load<AudioClip>("Music/" + DungeonBattleLayer) : null;
+        current.Play(clip, layer, trackName != VictoryTrack);
         fade = 0f;
     }
 }

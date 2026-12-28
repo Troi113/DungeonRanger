@@ -15,7 +15,10 @@ public enum PrototypeStatusEffectType
     Barkskin,
     Crippled,
     Healing,
-    FollowupStrike
+    FollowupStrike,
+    Blinded,
+    Weakened,
+    Charmed
 }
 
 /// <summary>
@@ -28,6 +31,9 @@ public enum PrototypeStatusEffectType
 ///                        much damage; ends at 0.
 ///   Poisoned  (left)     deals (left / 3) + 1 per turn, then left - 1; ends at 0.
 ///   Toxic, Oozed         1 damage per turn while they last.
+///   Blinded              darkens the screen (PrototypeGameUI) and stops scrolls being read.
+///   Weakened             2 less Strength.
+///   Charmed              cannot attack.
 ///   Crippled  (10)       moving at half speed.
 ///   Slowed    (10)       moving and attacking at half speed.
 ///   Paralyzed (10)       cannot move or act.  Gripped: cannot move.
@@ -67,6 +73,10 @@ public sealed class PrototypeStatusEffects : MonoBehaviour
 
     public bool IsMovementBlocked => Has(PrototypeStatusEffectType.Paralyzed) || Has(PrototypeStatusEffectType.Gripped);
     public bool IsParalyzed => Has(PrototypeStatusEffectType.Paralyzed);
+    /// <summary>Paralyzed or charmed: no attacks and no wands.</summary>
+    public bool CannotAttack => IsParalyzed || Has(PrototypeStatusEffectType.Charmed);
+    /// <summary>Strength lost to weakness.</summary>
+    public int StrengthPenalty => Has(PrototypeStatusEffectType.Weakened) ? 2 : 0;
 
     /// <summary>Movement speed factor from Cripple and Slow (each halves).</summary>
     public float MoveSpeedMultiplier =>
@@ -113,6 +123,9 @@ public sealed class PrototypeStatusEffects : MonoBehaviour
             PrototypeStatusEffectType.Crippled => "You are crippled.",
             PrototypeStatusEffectType.Healing => "A healing warmth spreads through you.",
             PrototypeStatusEffectType.FollowupStrike => "Followup Strike ready: your next melee hit lands harder.",
+            PrototypeStatusEffectType.Blinded => "You are blinded!",
+            PrototypeStatusEffectType.Weakened => "You feel weak.",
+            PrototypeStatusEffectType.Charmed => "You are charmed and cannot attack!",
             _ => $"You are affected by {type}."
         });
     }

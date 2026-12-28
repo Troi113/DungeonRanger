@@ -56,6 +56,13 @@ public static class PrototypeItemCatalog
             return;
         }
 
+        if (PrototypeQuestItems.IsQuestItem(itemId))
+        {
+            name = PrototypeQuestItems.NameOf(itemId);
+            color = PrototypeQuestItems.ColorOf(itemId);
+            return;
+        }
+
         switch (itemId)
         {
             case Berry:

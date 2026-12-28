@@ -3,7 +3,7 @@ using UnityEngine;
 /// <summary>
 /// A glowing bolt shot at the hero by a ranged enemy or a boss. Flies straight at chest height,
 /// breaks on walls and closed doors, and hits through its shooter's own rules (dodging, armor,
-/// status effects). Can also root the hero for a moment (the Turnkey's chain).
+/// status effects).
 /// </summary>
 public sealed class PrototypeEnemyBolt : PrototypeProjectileBase
 {
@@ -16,11 +16,9 @@ public sealed class PrototypeEnemyBolt : PrototypeProjectileBase
     private PrototypeEnemy shooter;
     private PrototypePlayerMovement target;
     private int damage;
-    private float rootSeconds;
     private Color color;
 
-    public static void Fire(PrototypeEnemy from, PrototypePlayerMovement at, Vector3 direction, int damage, Color color,
-        float rootSeconds = 0f, float size = 0.5f)
+    public static void Fire(PrototypeEnemy from, PrototypePlayerMovement at, Vector3 direction, int damage, Color color, float size = 0.5f)
     {
         direction.y = 0f;
         if (from == null || at == null || direction.sqrMagnitude < 0.0001f) return;
@@ -43,7 +41,6 @@ public sealed class PrototypeEnemyBolt : PrototypeProjectileBase
         behaviour.target = at;
         behaviour.Launch(direction, behaviour.speed, behaviour.maxDistance);
         behaviour.damage = damage;
-        behaviour.rootSeconds = rootSeconds;
         behaviour.color = color;
     }
 
@@ -63,11 +60,7 @@ public sealed class PrototypeEnemyBolt : PrototypeProjectileBase
         // A shooter that died meanwhile can no longer resolve its hit; the bolt just fizzles.
         var canHurt = shooter != null && shooter.IsAlive;
         if (canHurt && target.IsTumbling) return false;
-        if (canHurt)
-        {
-            shooter.ResolveHit(damage);
-            if (rootSeconds > 0f) target.GetComponent<PrototypeStatusEffects>()?.Apply(PrototypeStatusEffectType.Gripped, rootSeconds);
-        }
+        if (canHurt) shooter.ResolveHit(damage);
         Burst();
         return true;
     }

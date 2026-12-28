@@ -1,11 +1,12 @@
 using UnityEngine;
 
-/// <summary>The Turnkey (prison): throws a chain that roots you, slams, and calls guards twice.</summary>
-public sealed class PrototypeTurnkeyBoss : PrototypeRegionBoss
+/// <summary>Tengu (prison): throws shuriken, never stays in one place for long, and seeds the floor with poisoned darts.</summary>
+public sealed class PrototypeTenguBoss : PrototypeRegionBoss
 {
-    [SerializeField] private PrototypeChainMove chain = new();
-    [SerializeField] private PrototypeSlamMove slam = new();
+    [SerializeField, Range(0.2f, 1f)] private float pace = 0.55f;
+    [SerializeField] private PrototypeFanMove shuriken = new(1, 2, 30f);
+    [SerializeField] private PrototypeSnareJumpMove jump = new();
 
-    protected override int SummonsPerCall => 2;
-    protected override PrototypeBossMove[] CreateMoves() => new PrototypeBossMove[] { chain, chain, slam };
+    protected override float MovePace => pace;
+    protected override PrototypeBossMove[] CreateMoves() => new PrototypeBossMove[] { shuriken, shuriken, jump, shuriken };
 }

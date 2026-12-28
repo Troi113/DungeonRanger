@@ -440,6 +440,18 @@ The goal is to make the game playable first, then improve visuals, content, bala
 - [ ] Builds: materials made in code may lose shader variants, so new effects can look worse in a build than in the editor. The Submission builds predate this expansion.
 - [ ] All classes share the Ranger model with different headgear.
 
+## Bestiary and quest follow-ups
+
+- [ ] Play the new enemies, bosses and quests by hand: balance, readability of the effects and dialogue keys (only an automated run so far).
+- [ ] Left out from Pixel Dungeon: the blacksmith's pickaxe as a weapon and the shopkeeper fleeing when attacked.
+- [ ] Region bosses look up their renderers and minions with `GetComponentsInChildren`; cache them if a profile shows it.
+
+## Music follow-ups
+
+- [ ] Listen to the calm and battle layers in play (checked by measurement and an automated run only): loudness against the effects, and whether 3 enemies is the right limit (`PrototypeCombatIntensity`).
+- [ ] `dungeon.wav` is no longer played but still ships in builds (it is in Resources); remove it if it is not wanted back.
+- [ ] Name the tool that made the three supplied songs in Docs/CREDITS.md.
+
 ## Class hierarchy follow-ups
 
 - [ ] Rings are still a data table (`PrototypeRings`), and trap sounds and screen effects still look up by trap type; move them into subclasses if they gain behaviour.

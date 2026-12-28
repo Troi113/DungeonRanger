@@ -27,6 +27,7 @@ Check that touching rooms connect through a single door, corridors have doors at
 3. Boss floors: the intro plays once the boss is visible, the stairs down are sealed until it dies.
 4. Shop floors: buy with Space, sell through the merchant, then save, continue and confirm sold wares stay sold.
 5. After floor 10, choose a mastery with O.
+6. Quests: find the ghost (floors 2-4), wandmaker (7-9) and blacksmith (12-14), finish each, save and continue halfway.
 
 ## Submission
 - Opening and closing UI work.

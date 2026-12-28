@@ -21,7 +21,7 @@ public sealed class PrototypeFireboltWand : PrototypeBoltWand
         {
             var damage = Random.Range(1, 8 + level * level + 1);
             PrototypeGameLog.Add($"The firebolt burns the {target.DisplayName} for {damage}.");
-            target.TakeDamage(damage);
+            target.TakeBlobDamage(PrototypeBlobs.Kind.Fire, damage);
         }
         PrototypeBlobs.Active?.Seed(PrototypeBlobs.Kind.Fire, fireAt, 4);
         CellBurst(cell, new Color(1f, 0.55f, 0.15f));

@@ -1,27 +1,24 @@
+using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>Finds the model (PrototypeCreatureModel) of a creature below the sewers by its name.</summary>
+/// <summary>Finds a code-built model (PrototypeCreatureModel) by its name: creatures, bosses and townsfolk.</summary>
 public static class PrototypeRegionMobModels
 {
     private static readonly PrototypeCreatureModel[] Models =
     {
-        new PrototypeBoneGuardModel(),
-        new PrototypeCutpurseModel(),
-        new PrototypeCellKeeperModel(),
-        new PrototypeCaveBatModel(),
-        new PrototypeStoneBruteModel(),
-        new PrototypeWebSpinnerModel(),
-        new PrototypeEmberWispModel(),
-        new PrototypeClaySentryModel(),
-        new PrototypeHexerModel(),
-        new PrototypeGloomHoundModel(),
-        new PrototypeHollowEyeModel(),
-        new PrototypeCinderFiendModel(),
-        new PrototypeTurnkeyModel(),
-        new PrototypeOldRumbleModel(),
-        new PrototypeBrassMagistrateModel(),
-        new PrototypeUnlitModel()
+        new PrototypeSwarmModel(), new PrototypeFetidRatModel(),
+        new PrototypeSkeletonModel(), new PrototypeThiefModel(), new PrototypeBanditModel(), new PrototypeShamanModel(),
+        new PrototypeBatModel(), new PrototypeBruteModel(), new PrototypeShieldedBruteModel(), new PrototypeSpinnerModel(),
+        new PrototypeElementalModel(), new PrototypeWarlockModel(), new PrototypeMonkModel(), new PrototypeSeniorMonkModel(),
+        new PrototypeGolemModel(), new PrototypeUndeadDwarfModel(),
+        new PrototypeSuccubusModel(), new PrototypeEyeModel(), new PrototypeScorpioModel(), new PrototypeAcidicScorpioModel(),
+        new PrototypeLarvaModel(), new PrototypeRottingFistModel(), new PrototypeBurningFistModel(),
+        new PrototypeStatueModel(), new PrototypePiranhaModel(), new PrototypeWraithModel(), new PrototypeCurseModel(),
+        new PrototypeTenguModel(), new PrototypeDm300Model(), new PrototypeDwarfKingModel(), new PrototypeYogModel(),
+        new PrototypeMerchantModel(), new PrototypeGhostModel(), new PrototypeWandmakerModel(), new PrototypeBlacksmithModel()
     };
+
+    public static IReadOnlyList<PrototypeCreatureModel> All => Models;
 
     /// <summary>Builds the model, or returns null if this is not one of ours.</summary>
     public static GameObject Create(string id, Transform parent, float floorY)

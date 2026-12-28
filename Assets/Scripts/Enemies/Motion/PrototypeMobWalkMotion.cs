@@ -29,6 +29,8 @@ public sealed class PrototypeMobWalkMotion : PrototypeMobMotion
     protected override float BlendSpeed => blendSpeed;
     protected override float MovingSpeed => movingSpeedThreshold;
 
+    public override bool SettlesOnDeath => true;
+
     protected override void OnAttacked() => biteStart = Time.time;
 
     protected override void Animate(float speed, float deltaTime)

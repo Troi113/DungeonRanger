@@ -10,7 +10,9 @@ using UnityEngine;
 ///   4 Traps: every trap type, armed, plus an inactive (spent) trap.
 ///   5 Wands: the four wands, standing upright, each with its own look.
 ///   6 Rings: the six rings: one shared model, each in its own gem colour (in a run the colours are shuffled).
-///   7 Bosses: The Turnkey, Old Rumble, Brass Magistrate and The Unlit, at their in-game size.
+///   7 Bosses: Tengu, DM-300, the King of Dwarves and Yog-Dzewa, at their in-game size.
+///   8 Merchant and Quest Givers.
+///   9 Floors: one room per floor with the creatures that live there (PrototypeShowcaseFloors).
 /// Rooms use the game's own floor and wall dressing and models. Everything is rebuilt whenever
 /// the scene opens or scripts recompile, and is never saved into the scene (HideFlags.DontSave),
 /// so the scene file only holds this component. Nothing is built in Play mode.
@@ -25,6 +27,9 @@ public sealed class PrototypeShowcase : MonoBehaviour
     private static readonly RectInt WandsRoom = new(30, 10, 5, 3);
     private static readonly RectInt RingsRoom = new(37, 10, 6, 3);
     private static readonly RectInt BossesRoom = new(45, 10, 12, 4);
+    private static readonly RectInt NpcsRoom = new(59, 10, 9, 3);
+    private static readonly string[] NpcModels = { "merchant", "ghost", "wandmaker", "blacksmith" };
+    private static readonly string[] NpcNames = { "Merchant", "Sad Ghost", "Old Wandmaker", "Troll Blacksmith" };
     private static readonly Quaternion LabelTilt = Quaternion.Euler(50f, 0f, 0f);
 
     /// <summary>World point in the middle of the rooms (used to aim the scene camera).</summary>
@@ -95,6 +100,8 @@ public sealed class PrototypeShowcase : MonoBehaviour
         BuildWands(Room(WandsRoom, "5 Room - Wands", 404));
         BuildRings(Room(RingsRoom, "6 Room - Rings", 505));
         BuildBosses(Room(BossesRoom, "7 Room - Bosses", 606));
+        BuildNpcs(Room(NpcsRoom, "8 Room - Merchant and Quest Givers", 707));
+        PrototypeShowcaseFloors.Build(transform);
 
         foreach (var child in GetComponentsInChildren<Transform>(true))
             if (child != transform) child.gameObject.hideFlags = HideFlags.DontSave;
@@ -103,10 +110,12 @@ public sealed class PrototypeShowcase : MonoBehaviour
     // ---- Rooms ----
 
     /// <summary>A walled room with the game's floor tiles and wall dressing.</summary>
-    private Transform Room(RectInt cells, string title, int seed)
+    private Transform Room(RectInt cells, string title, int seed) => Room(transform, cells, title, seed);
+
+    internal static Transform Room(Transform parent, RectInt cells, string title, int seed)
     {
         var room = new GameObject(title).transform;
-        room.SetParent(transform, false);
+        room.SetParent(parent, false);
         // Floor, walls and their dressing sit in one child, so the room's contents stay easy to find.
         var structure = new GameObject("Floor and Walls").transform;
         structure.SetParent(room, false);
@@ -153,12 +162,18 @@ public sealed class PrototypeShowcase : MonoBehaviour
         Mob(room, PrototypeMobs.Rat, Cell(CharactersRoom, 1, 1, 0f));
         Mob(room, PrototypeMobs.AlbinoRat, Cell(CharactersRoom, 2, 1, 0f));
 
+        // Between cells, clear of the walls (it is over two cells wide).
+        Goo(room, Cell(CharactersRoom, 3, 2, 0f) + new Vector3(1f, 0f, 1f) * (PrototypeLevelGenerator.TileSize * 0.5f));
+    }
+
+    /// <summary>Goo with its slime; its body is a sphere with a face instead of a creature model.</summary>
+    internal static void Goo(Transform room, Vector3 floorPoint)
+    {
         var data = PrototypeMobs.Goo;
         var goo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         goo.name = "Goo (Boss)";
         goo.transform.SetParent(room, false);
-        // Between cells, clear of the walls (it is over two cells wide).
-        goo.transform.position = Cell(CharactersRoom, 3, 2, data.Scale.y * 0.5f) + new Vector3(1f, 0f, 1f) * (PrototypeLevelGenerator.TileSize * 0.5f);
+        goo.transform.position = floorPoint + Vector3.up * (data.Scale.y * 0.5f);
         goo.transform.localScale = data.Scale;
         // Its face is on +Z; turn it toward the camera.
         goo.transform.rotation = Quaternion.LookRotation(Vector3.back);
@@ -217,8 +232,21 @@ public sealed class PrototypeShowcase : MonoBehaviour
         }
     }
 
+    private static void BuildNpcs(Transform room)
+    {
+        for (var i = 0; i < NpcModels.Length; i++)
+        {
+            var point = Cell(NpcsRoom, 1 + i * 2, 1, 0f);
+            var npc = new GameObject(NpcNames[i]).transform;
+            npc.SetParent(room, false);
+            npc.SetPositionAndRotation(point, Quaternion.LookRotation(Vector3.back));
+            PrototypeRegionMobModels.Create(NpcModels[i], npc, 0f);
+            Label(room, NpcNames[i], point + Vector3.up * 5f, 0.4f, Color.white);
+        }
+    }
+
     /// <summary>A creature facing the camera, with its name floating just above its model.</summary>
-    private static void Mob(Transform room, PrototypeMobs.MobData data, Vector3 floorPoint, float labelSize = 0.4f, string label = null)
+    internal static void Mob(Transform room, PrototypeMobs.MobData data, Vector3 floorPoint, float labelSize = 0.4f, string label = null)
     {
         var mob = new GameObject(data.Name);
         mob.transform.SetParent(room, false);
@@ -360,7 +388,7 @@ public sealed class PrototypeShowcase : MonoBehaviour
     // ---- Helpers ----
 
     /// <summary>A cell of the room (column from the left, row from the front) at height y.</summary>
-    private static Vector3 Cell(RectInt room, int column, int row, float y) =>
+    internal static Vector3 Cell(RectInt room, int column, int row, float y) =>
         PrototypeLevelGenerator.GridToWorld(new Vector2Int(room.xMin + column, room.yMin + row), y);
 
     private static GameObject Cube(string name, Transform parent, Vector3 position, Vector3 scale, Material material)

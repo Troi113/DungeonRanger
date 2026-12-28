@@ -6,8 +6,8 @@ using UnityEngine;
 /// </summary>
 public static class PrototypeMobs
 {
-    /// <summary>A special effect of a mob's hits (besides its status effect).</summary>
-    public enum MobTrait { None, StealsGold, DrainsLife }
+    /// <summary>What a creature sometimes leaves behind.</summary>
+    public enum MobLoot { None, HealingPotion, LiquidFlame, RandomPotion, RandomScroll, RandomWeapon, Food }
 
     public readonly struct MobData
     {
@@ -43,19 +43,21 @@ public static class PrototypeMobs
         /// <summary>Shoots bolts at a hero in sight within this many cells (0 = melee only).</summary>
         public readonly float RangedCells;
         public readonly Color BoltColor;
-        public readonly MobTrait Trait;
+        public readonly MobLoot Loot;
+        public readonly float LootChance;
 
         public MobData(string id, string name, int health, int minDamage, int maxDamage, int defense, Color color, Vector3 scale,
             bool hasOnHitEffect = false, PrototypeStatusEffectType onHitEffect = default, float onHitChance = 0f, float onHitDuration = 0f,
             string modelName = null, float speedMultiplier = 1f, bool aggressive = false, float evasion = 0f,
-            int experience = 0, int maxLevel = 0, int points = 0, float rangedCells = 0f, Color boltColor = default, MobTrait trait = MobTrait.None)
+            int experience = 0, int maxLevel = 0, int points = 0, float rangedCells = 0f, Color boltColor = default, MobLoot loot = MobLoot.None, float lootChance = 0f)
         {
             Experience = experience;
             MaxLevel = maxLevel;
             Points = points;
             RangedCells = rangedCells;
             BoltColor = boltColor;
-            Trait = trait;
+            Loot = loot;
+            LootChance = lootChance;
             Id = id;
             Name = name;
             Health = health;
@@ -88,6 +90,15 @@ public static class PrototypeMobs
         new Color(0.2f, 0.75f, 0.35f), new Vector3(9f, 6f, 9f),
         true, PrototypeStatusEffectType.Oozed, 0.33f, 5f);
 
+    // Pixel Dungeon's swarm (HT 80): bites weakly, but every hit it survives splits it in two.
+    public static readonly MobData Swarm = new("swarm", "Swarm of Flies", 18, 1, 3, 0,
+        new Color(0.25f, 0.28f, 0.2f), new Vector3(1.1f, 2f, 1.1f), modelName: "swarm", speedMultiplier: 1.1f, evasion: 0.1f,
+        experience: 3, maxLevel: 9, points: 30, loot: MobLoot.HealingPotion, lootChance: 0.2f);
+
+    // The halves a swarm splits into: the same flies, but no reward for making more of them.
+    public static readonly MobData SwarmHalf = new("swarm_half", "Swarm of Flies", 9, 1, 3, 0,
+        Swarm.Color, Swarm.Scale, modelName: "swarm", speedMultiplier: 1.1f, evasion: 0.1f, points: 5);
+
     // Pixel Dungeon's gnoll scout (HT 12, 2-5 damage, armor 2), scaled down like the rats, then a bit tougher.
     public static readonly MobData Gnoll = new("gnoll", "Gnoll Scout", 8, 1, 4, 2,
         new Color(0.62f, 0.5f, 0.32f), new Vector3(1.1f, 2f, 1.1f), modelName: "gnoll");
@@ -114,26 +125,16 @@ public static class PrototypeMobs
         "albino_rat" => AlbinoRat,
         "gnoll" => Gnoll,
         "crab" => Crab,
+        "swarm" => Swarm,
+        "swarm_half" => SwarmHalf,
         "mimic" => Mimic(floor),
+        "statue" => PrototypeRareMobs.Statue(floor),
+        "piranha" => PrototypeRareMobs.Piranha(floor),
+        "wraith" => PrototypeRareMobs.Wraith(floor),
+        "fetid_rat" => PrototypeRareMobs.FetidRat,
+        "curse" => PrototypeRareMobs.Curse(floor),
         _ => PrototypeRegionMobs.TryGet(id, out var data) ? data : Rat
     };
-
-    /// <summary>
-    /// Pixel Dungeon's Bestiary for the sewers, limited to the mobs this game has (swarms,
-    /// skeletons and thieves are not in yet). Weights rat : gnoll : crab are floor 1 1:0:0,
-    /// floor 2 1:1:0, floor 3 1:2:1, floor 4 1:2:3. A rat is sometimes an albino rat.
-    /// Deeper regions have their own creatures (PrototypeRegionMobs).
-    /// </summary>
-    public static MobData ForFloor(int floor, System.Random random, float albinoChance)
-    {
-        if (PrototypeRegions.Index(floor) > 0) return PrototypeRegionMobs.ForFloor(floor, random);
-        var gnollWeight = floor <= 1 ? 0f : floor == 2 ? 1f : 2f;
-        var crabWeight = floor <= 2 ? 0f : floor == 3 ? 1f : 3f;
-        var roll = random.NextDouble() * (1f + gnollWeight + crabWeight);
-        if (roll >= 1f + gnollWeight) return Crab;
-        if (roll >= 1f) return Gnoll;
-        return random.NextDouble() < albinoChance ? AlbinoRat : Rat;
-    }
 
     /// <summary>Bell-curved roll like Pixel Dungeon's NormalIntRange: the average of two uniform rolls.</summary>
     public static int RollDamage(int min, int max)

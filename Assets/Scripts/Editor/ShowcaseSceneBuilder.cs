@@ -5,7 +5,7 @@ using UnityEngine;
 /// <summary>
 /// DungeonRanger > Create Showcase Scene: makes Assets/Scenes/Showcase.unity with
 ///   1 Main Menu: the title screen, drawn in the Game view without pressing Play,
-///   Showcase: builds the sample rooms (characters, items, traps, wands, rings, bosses) in edit mode,
+///   Showcase: builds the sample rooms (characters, items, traps, wands, rings, bosses, characters and a room per floor) in edit mode,
 /// plus a camera aimed at the rooms and a light. Running it again replaces the scene.
 /// The scene is not added to the build.
 /// </summary>
