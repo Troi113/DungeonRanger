@@ -448,9 +448,9 @@ The goal is to make the game playable first, then improve visuals, content, bala
 
 ## Music follow-ups
 
-- [ ] Listen to the calm and battle layers in play (checked by measurement and an automated run only): loudness against the effects, and whether 3 enemies is the right limit (`PrototypeCombatIntensity`).
-- [ ] `dungeon.wav` is no longer played but still ships in builds (it is in Resources); remove it if it is not wanted back.
-- [ ] Name the tool that made the three supplied songs in Docs/CREDITS.md.
+- [ ] Listen to every region and boss song in play (checked by measurement and an automated run only): the mix, the synthesized voices, loudness against the effects, and the battle trigger (`PrototypeCombatIntensity`).
+- [ ] `dungeon.wav` and `boss_goo.wav` are no longer played but still ship in builds (they are in Resources; `Tools/Music` reads `boss_goo.wav` to cut the loop). Move them out of Resources if they are not wanted back.
+- [ ] Check the size and memory of the WebGL build with the 12 new songs.
 
 ## Class hierarchy follow-ups
 

@@ -20,6 +20,18 @@ public sealed class PrototypeMusicDeck
 
     public bool IsPlaying => track.isPlaying;
 
+    public bool IsPlayingClip(AudioClip clip) => track.isPlaying && track.clip == clip;
+
+    /// <summary>Songs are big, so they load in the background (an import setting); start them once IsReady.</summary>
+    public static void Load(AudioClip clip, AudioClip layerClip)
+    {
+        clip.LoadAudioData();
+        if (layerClip != null) layerClip.LoadAudioData();
+    }
+
+    public static bool IsReady(AudioClip clip, AudioClip layerClip) =>
+        clip.loadState != AudioDataLoadState.Loading && (layerClip == null || layerClip.loadState != AudioDataLoadState.Loading);
+
     public void Play(AudioClip clip, AudioClip layerClip, bool loop)
     {
         var start = AudioSettings.dspTime + StartDelay;
@@ -61,6 +73,7 @@ public sealed class PrototypeMusicDeck
 
     private static void Begin(AudioSource source, AudioClip clip, bool loop, double start)
     {
+        if (source.clip != clip) Clear(source);
         source.Stop();
         source.clip = clip;
         source.loop = loop;
@@ -71,6 +84,7 @@ public sealed class PrototypeMusicDeck
     private static void Clear(AudioSource source)
     {
         source.Stop();
+        if (source.clip != null) source.clip.UnloadAudioData(); // or every song heard so far stays in memory
         source.clip = null;
     }
 }
